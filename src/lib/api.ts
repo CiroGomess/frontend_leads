@@ -1,8 +1,45 @@
-export const API_BASE = (
-  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8081"
-).replace(/\/+$/, "");
+export const IS_PRODUCTION = ["true", "1", "yes", "on"].includes(
+  (process.env.NEXT_PUBLIC_IS_PRODUCTION || "false").trim().toLowerCase()
+);
+
+const LOCAL_API_URL =
+  process.env.NEXT_PUBLIC_API_URL_LOCAL ||
+  process.env.NEXT_PUBLIC_API_BASE_URL ||
+  "http://localhost:8081";
+
+const PROD_API_URL =
+  process.env.NEXT_PUBLIC_API_URL_PROD ||
+  "https://backendleads-production.up.railway.app";
+
+export const API_BASE = (IS_PRODUCTION ? PROD_API_URL : LOCAL_API_URL).replace(
+  /\/+$/,
+  ""
+);
 
 export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME || "Maps Leads";
+
+const TOKEN_STORAGE_KEY = "ml-jwt-token";
+
+export function getAuthToken(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return localStorage.getItem(TOKEN_STORAGE_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function setAuthToken(token: string) {
+  if (typeof window === "undefined") return;
+  try {
+    if (token) localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    else localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {}
+}
+
+export function clearAuthToken() {
+  setAuthToken("");
+}
 
 export interface AuthUser {
   authenticated: boolean;
@@ -98,6 +135,10 @@ export async function apiFetch<T = unknown>(
   const headers: Record<string, string> = {
     ...(init.headers as Record<string, string> | undefined),
   };
+  const token = getAuthToken();
+  if (token && !headers["Authorization"]) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
   if (init.body && !headers["Content-Type"]) {
     headers["Content-Type"] = "application/json";
   }
@@ -107,6 +148,7 @@ export async function apiFetch<T = unknown>(
     headers,
   });
   if (res.status === 401) {
+    clearAuthToken();
     if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
       window.location.href = "/login";
     }
@@ -122,8 +164,11 @@ export async function apiFetch<T = unknown>(
 
 export async function downloadJobFile(job: JobItem, fmt: "leads" | "csv" | "json") {
   const query = fmt === "csv" ? "" : `?format=${fmt}`;
+  const token = getAuthToken();
+  const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
   const res = await fetch(`${API_BASE}/api/v1/jobs/${job.ID}/download${query}`, {
     credentials: "include",
+    headers,
   });
   if (!res.ok) {
     throw new Error("Ainda não há empresas disponíveis para download nesta busca.");

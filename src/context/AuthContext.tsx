@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { API_BASE, AuthUser, apiFetch } from "@/lib/api";
+import { API_BASE, AuthUser, apiFetch, clearAuthToken } from "@/lib/api";
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -39,6 +39,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   async function logout() {
+    clearAuthToken();
     await fetch(`${API_BASE}/api/auth/logout`, {
       method: "POST",
       credentials: "include",

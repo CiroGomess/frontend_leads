@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Eye, EyeOff, Lock, MapPin, Star, User } from "lucide-react";
-import { API_BASE, APP_NAME } from "@/lib/api";
+import { API_BASE, APP_NAME, setAuthToken } from "@/lib/api";
 
 export default function LoginPage() {
   const [username, setUsername] = useState("");
@@ -34,6 +34,9 @@ export default function LoginPage() {
       if (!res.ok) {
         setError(data.message || "Usuário ou senha inválidos.");
         return;
+      }
+      if (data.access_token) {
+        setAuthToken(String(data.access_token));
       }
       try {
         if (remember) localStorage.setItem("ml-last-user", username.trim());
