@@ -1,0 +1,284 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  BarChart3,
+  ChevronRight,
+  Home,
+  LogOut,
+  Map,
+  MapPin,
+  Menu,
+  MessageCircle,
+  Plus,
+  Search,
+  Settings,
+  Users,
+  X,
+} from "lucide-react";
+import { APP_NAME } from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
+
+const PAGE_HEADERS: Record<string, { title: string; sub: string }> = {
+  "/": {
+    title: "Home",
+    sub: "Visão geral das suas minerações de empresas (Leads B2B) no Google Maps.",
+  },
+  "/buscar": {
+    title: "Buscar Empresas",
+    sub: "Configure o segmento, a quantidade e a região para minerar empresas e enriquecer contatos.",
+  },
+  "/mapa": {
+    title: "Mapa de Empresas",
+    sub: "Visualize gratuitamente no mapa interativo a localização exata de cada empresa minerada.",
+  },
+  "/analises": {
+    title: "Análises",
+    sub: "Raio-X visual de telefone, e-mail, site, notas e redes sociais das empresas.",
+  },
+  "/whatsapp": {
+    title: "WhatsApp (Evolution API)",
+    sub: "Conecte seu WhatsApp via QR Code, analise empresas com IA e envie abordagens personalizadas.",
+  },
+  "/usuarios": {
+    title: "Usuários",
+    sub: "Crie novas contas de clientes, ative, desative ou exclua acessos.",
+  },
+  "/configuracoes": {
+    title: "Configurações",
+    sub: "Preferências padrão de busca, integrações e status da plataforma.",
+  },
+};
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const { user, loading, logout } = useAuth();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  if (loading || !user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#f4f6fb]">
+        <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
+          <span className="w-4 h-4 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
+          Carregando painel…
+        </div>
+      </div>
+    );
+  }
+
+  const hdr = PAGE_HEADERS[pathname] || PAGE_HEADERS["/"];
+  const displayName = user.name || user.user || "Usuário";
+  const initials =
+    displayName
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w[0] || "")
+      .join("")
+      .toUpperCase() || "U";
+
+  const mainNav = [
+    { href: "/", label: "Home", icon: Home },
+    { href: "/buscar", label: "Buscar Empresas", icon: Search },
+    { href: "/mapa", label: "Mapa de Empresas", icon: Map },
+    { href: "/analises", label: "Análises", icon: BarChart3 },
+    { href: "/whatsapp", label: "WhatsApp (Evo API)", icon: MessageCircle },
+  ];
+
+  const isAdmin = user.role === "admin";
+  const sysNav = isAdmin
+    ? [
+        { href: "/usuarios", label: "Usuários", icon: Users },
+        { href: "/configuracoes", label: "Configurações", icon: Settings },
+      ]
+    : [];
+
+  const sidebarContent = (
+    <div className="flex flex-col h-full">
+      {/* Brand */}
+      <div className="flex items-center justify-between px-2 py-1.5">
+        <Link
+          href="/"
+          className="flex items-center gap-3 outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60 rounded-xl"
+        >
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-blue-600/30 ring-1 ring-white/15">
+            <MapPin className="w-4 h-4" />
+          </div>
+          <div>
+            <div className="font-display font-extrabold text-[15px] text-white leading-tight tracking-tight">
+              {APP_NAME}
+            </div>
+            <div className="text-[11px] text-slate-400">Prospecção B2B</div>
+          </div>
+        </Link>
+        <button
+          type="button"
+          onClick={() => setMobileOpen(false)}
+          className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"
+          aria-label="Fechar menu"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* Navegação */}
+      <div className="mt-7 space-y-6 flex-1">
+        <div>
+          <div className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
+            Menu
+          </div>
+          <nav className="space-y-1">
+            {mainNav.map((item) => {
+              const Icon = item.icon;
+              const active = pathname === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  className={`flex items-center gap-2.5 h-10 px-3 rounded-xl text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60 transition ${
+                    active
+                      ? "bg-blue-600 text-white shadow-md shadow-blue-600/25"
+                      : "text-slate-300 hover:bg-white/[0.06] hover:text-white"
+                  }`}
+                >
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      active ? "text-white" : "text-slate-400"
+                    }`}
+                  />
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+
+        {sysNav.length > 0 && (
+          <div>
+            <div className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
+              Administração
+            </div>
+            <nav className="space-y-1">
+              {sysNav.map((item) => {
+                const Icon = item.icon;
+                const active = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    className={`flex items-center gap-2.5 h-10 px-3 rounded-xl text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60 transition ${
+                      active
+                        ? "bg-blue-600 text-white shadow-md shadow-blue-600/25"
+                        : "text-slate-300 hover:bg-white/[0.06] hover:text-white"
+                    }`}
+                  >
+                    <Icon
+                      className={`w-4 h-4 shrink-0 ${
+                        active ? "text-white" : "text-slate-400"
+                      }`}
+                    />
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+        )}
+      </div>
+
+      {/* Perfil do usuário no rodapé */}
+      <div className="pt-4 mt-4 border-t border-white/10 space-y-2.5">
+        <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white/[0.05] border border-white/10">
+          <div className="w-9 h-9 rounded-lg bg-blue-500/20 border border-blue-400/30 text-blue-300 font-display font-extrabold text-xs flex items-center justify-center shrink-0">
+            {initials}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-bold text-white truncate">{displayName}</div>
+            <div className="text-[11px] text-slate-400">
+              {isAdmin ? "Administrador" : `Cliente · ${user.plan || "Starter"}`}
+            </div>
+          </div>
+        </div>
+        {user.auth_enabled && (
+          <button
+            type="button"
+            onClick={logout}
+            className="w-full h-9 rounded-xl border border-white/10 bg-white/[0.03] hover:bg-red-500/15 hover:border-red-400/30 hover:text-red-300 text-slate-300 text-xs font-semibold flex items-center justify-center gap-1.5 outline-none focus-visible:ring-2 focus-visible:ring-red-400/60 transition"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            Sair da conta
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen flex bg-[#f4f6fb]">
+      {/* Desktop Sidebar — Deep Slate Navy */}
+      <aside className="hidden lg:block w-[264px] shrink-0 sticky top-0 h-screen bg-[#0f172a] border-r border-slate-800 p-4">
+        {sidebarContent}
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+            onClick={() => setMobileOpen(false)}
+          />
+          <aside className="relative z-50 w-[270px] max-w-[85vw] h-full bg-[#0f172a] p-4 shadow-2xl border-r border-slate-800">
+            {sidebarContent}
+          </aside>
+        </div>
+      )}
+
+      {/* Main Column */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Header superior harmonizado em Deep Slate Navy */}
+        <header className="sticky top-0 z-20 bg-gradient-to-r from-[#0f172a] via-[#131f38] to-[#172542] border-b border-slate-800/90 px-4 sm:px-8 py-4 shadow-sm">
+          <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                className="lg:hidden p-2 rounded-xl border border-white/10 bg-white/5 text-slate-200 hover:bg-white/10"
+                aria-label="Abrir menu"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-blue-300/80 mb-0.5">
+                  <span>{APP_NAME}</span>
+                  <ChevronRight className="w-3 h-3 text-slate-500" />
+                  <span className="text-slate-300">{hdr.title}</span>
+                </div>
+                <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-white truncate">
+                  {hdr.title}
+                </h1>
+                <p className="text-xs text-slate-300/80 truncate mt-0.5">{hdr.sub}</p>
+              </div>
+            </div>
+
+            {pathname !== "/buscar" && (
+              <Link
+                href="/buscar"
+                className="shrink-0 inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold shadow-md shadow-blue-600/25 ring-1 ring-white/10 transition"
+              >
+                <Plus className="w-4 h-4" />
+                Nova busca
+              </Link>
+            )}
+          </div>
+        </header>
+
+        <main className="flex-1 px-4 sm:px-8 py-6 max-w-[1440px] mx-auto w-full">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}
