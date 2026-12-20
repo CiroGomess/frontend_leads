@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { ConfirmModal } from "@/components/ConfirmModal";
 import {
   CityOption,
   JobItem,
@@ -110,6 +111,8 @@ export default function BuscarPage() {
   const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
   const [filterText, setFilterText] = useState("");
   const [exportModalJob, setExportModalJob] = useState<JobItem | null>(null);
+  const [deleteModalJob, setDeleteModalJob] = useState<JobItem | null>(null);
+  const [deletingJob, setDeletingJob] = useState(false);
   const cityTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const geoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -324,16 +327,20 @@ export default function BuscarPage() {
     }
   }
 
-  async function handleDelete(job: JobItem) {
-    if (!confirm(`Excluir a busca "${job.Name}" e todos os dados coletados?`)) return;
+  async function confirmDeleteJob() {
+    if (!deleteModalJob) return;
+    setDeletingJob(true);
     try {
-      await apiFetch(`/api/v1/jobs/${job.ID}`, { method: "DELETE" });
+      await apiFetch(`/api/v1/jobs/${deleteModalJob.ID}`, { method: "DELETE" });
+      setDeleteModalJob(null);
       loadJobs();
     } catch (err) {
       setFeedback({
         text: err instanceof Error ? err.message : "Erro ao excluir busca.",
         ok: false,
       });
+    } finally {
+      setDeletingJob(false);
     }
   }
 
@@ -993,7 +1000,7 @@ export default function BuscarPage() {
                         )}
                         <button
                           type="button"
-                          onClick={() => handleDelete(j)}
+                          onClick={() => setDeleteModalJob(j)}
                           title="Excluir busca"
                           aria-label="Excluir busca"
                           className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white border border-slate-200 hover:bg-red-50 hover:border-red-200 hover:text-red-600 text-slate-400 transition"
@@ -1115,6 +1122,22 @@ export default function BuscarPage() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(deleteModalJob)}
+        title="Excluir busca e empresas coletadas?"
+        description={
+          deleteModalJob
+            ? `A busca "${deleteModalJob.Name}" (${(deleteModalJob.Progress?.places || 0).toLocaleString("pt-BR")} empresas) será removida permanentemente do banco de dados.`
+            : ""
+        }
+        confirmLabel="Sim, excluir busca"
+        cancelLabel="Cancelar"
+        tone="danger"
+        loading={deletingJob}
+        onConfirm={confirmDeleteJob}
+        onClose={() => setDeleteModalJob(null)}
+      />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { ShieldAlert, Trash2, UserCheck, UserPlus, UserX } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { ClientUser, apiFetch } from "@/lib/api";
+import { ConfirmModal } from "@/components/ConfirmModal";
 
 export default function UsuariosPage() {
   const { user } = useAuth();
@@ -16,6 +17,8 @@ export default function UsuariosPage() {
   const [plan, setPlan] = useState("Starter");
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ClientUser | null>(null);
+  const [deletingUser, setDeletingUser] = useState(false);
 
   const load = () => {
     apiFetch<ClientUser[]>("/api/v1/users")
@@ -84,13 +87,18 @@ export default function UsuariosPage() {
     } catch {}
   }
 
-  async function deleteUser(u: ClientUser) {
-    if (!confirm(`Excluir permanentemente "${u.name}" (${u.username})?`)) return;
+  async function confirmDeleteUser() {
+    if (!deleteTarget) return;
+    setDeletingUser(true);
     try {
-      await apiFetch(`/api/v1/users/${u.id}`, { method: "DELETE" });
+      await apiFetch(`/api/v1/users/${deleteTarget.id}`, { method: "DELETE" });
       setMsg({ text: "Usuário excluído.", ok: true });
+      setDeleteTarget(null);
       load();
-    } catch {}
+    } catch {
+    } finally {
+      setDeletingUser(false);
+    }
   }
 
   const activeCount = users.filter((u) => u.active).length;
@@ -304,7 +312,7 @@ export default function UsuariosPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => deleteUser(u)}
+                          onClick={() => setDeleteTarget(u)}
                           className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-white border border-slate-200 hover:bg-red-50 hover:border-red-200 hover:text-red-600 text-slate-500 text-xs font-semibold"
                         >
                           <Trash2 className="w-3.5 h-3.5" /> Excluir
@@ -325,6 +333,22 @@ export default function UsuariosPage() {
           </table>
         </div>
       </section>
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Excluir usuário permanentemente?"
+        description={
+          deleteTarget
+            ? `A conta de "${deleteTarget.name}" (${deleteTarget.username}) será removida e perderá imediatamente o acesso ao painel.`
+            : ""
+        }
+        confirmLabel="Sim, excluir usuário"
+        cancelLabel="Cancelar"
+        tone="danger"
+        loading={deletingUser}
+        onConfirm={confirmDeleteUser}
+        onClose={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

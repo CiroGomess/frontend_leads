@@ -24,6 +24,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { JobItem, LeadRow, apiFetch } from "@/lib/api";
+import { ConfirmModal } from "@/components/ConfirmModal";
 
 interface EvoStatus {
   configurado: boolean;
@@ -92,6 +93,7 @@ function WhatsAppInner() {
   const [status, setStatus] = useState<EvoStatus | null>(null);
   const [qrCode, setQrCode] = useState<string | null>(null);
   const [loadingConn, setLoadingConn] = useState(false);
+  const [confirmDisconnectOpen, setConfirmDisconnectOpen] = useState(false);
   const [connMsg, setConnMsg] = useState("");
 
   // OpenRouter IA
@@ -361,7 +363,6 @@ function WhatsAppInner() {
   }
 
   async function handleDisconnect() {
-    if (!confirm("Desconectar este WhatsApp da Evolution API?")) return;
     setLoadingConn(true);
     try {
       const res = await apiFetch<EvoConnectRes>("/api/v1/whatsapp/disconnect", {
@@ -369,6 +370,7 @@ function WhatsAppInner() {
         body: JSON.stringify({}),
       });
       setQrCode(null);
+      setConfirmDisconnectOpen(false);
       setConnMsg(res.mensagem || "Desconectado.");
       refreshStatus();
     } finally {
@@ -640,7 +642,7 @@ function WhatsAppInner() {
               <button
                 type="button"
                 disabled={loadingConn}
-                onClick={handleDisconnect}
+                onClick={() => setConfirmDisconnectOpen(true)}
                 className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-red-50 border border-red-200 text-red-600 hover:bg-red-100 text-xs font-semibold"
               >
                 <Power className="w-3.5 h-3.5" />
@@ -1455,6 +1457,18 @@ function WhatsAppInner() {
           </div>
         </div>
       </section>
+
+      <ConfirmModal
+        open={confirmDisconnectOpen}
+        title="Desconectar WhatsApp?"
+        description="Sua instância será desconectada da Evolution API. Para enviar novas mensagens depois, basta gerar um novo QR Code."
+        confirmLabel="Sim, desconectar"
+        cancelLabel="Manter conectado"
+        tone="warning"
+        loading={loadingConn}
+        onConfirm={handleDisconnect}
+        onClose={() => setConfirmDisconnectOpen(false)}
+      />
     </div>
   );
 }
