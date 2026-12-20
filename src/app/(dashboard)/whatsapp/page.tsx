@@ -7,6 +7,8 @@ import {
   Bot,
   CheckCircle2,
   ChevronDown,
+  Clock,
+  Layers,
   Loader2,
   MessageCircle,
   Phone,
@@ -117,13 +119,25 @@ function WhatsAppInner() {
   const [sentHistory, setSentHistory] = useState<Record<string, SentRecord>>({});
   const [selectedIdx, setSelectedIdx] = useState<Set<number>>(new Set());
   const [template, setTemplate] = useState(DEFAULT_TEMPLATE);
-  const [delaySec, setDelaySec] = useState(6);
+  const [minDelaySec, setMinDelaySec] = useState(2);
+  const [maxDelaySec, setMaxDelaySec] = useState(5);
+  const [useBatches, setUseBatches] = useState(true);
+  const [batchSize, setBatchSize] = useState(10);
+  const [batchPauseMin, setBatchPauseMin] = useState(5);
 
   // Execução do disparo
   const [dispatching, setDispatching] = useState(false);
   const cancelRef = useRef(false);
   const [sendMap, setSendMap] = useState<Record<number, { state: SendState; detail?: string }>>({});
-  const [progress, setProgress] = useState({ done: 0, total: 0, ok: 0, fail: 0 });
+  const [progress, setProgress] = useState({
+    done: 0,
+    total: 0,
+    ok: 0,
+    fail: 0,
+    batchCur: 0,
+    batchTotal: 0,
+  });
+  const [waitBanner, setWaitBanner] = useState<{ label: string; secondsLeft: number } | null>(null);
 
   useEffect(() => {
     try {
@@ -134,6 +148,11 @@ function WhatsAppInner() {
       if (saved.template) setTemplate(saved.template);
       if (saved.offer) setOffer(saved.offer);
       if (saved.tone) setTone(saved.tone);
+      if (typeof saved.minDelaySec === "number") setMinDelaySec(saved.minDelaySec);
+      if (typeof saved.maxDelaySec === "number") setMaxDelaySec(saved.maxDelaySec);
+      if (typeof saved.useBatches === "boolean") setUseBatches(saved.useBatches);
+      if (typeof saved.batchSize === "number") setBatchSize(saved.batchSize);
+      if (typeof saved.batchPauseMin === "number") setBatchPauseMin(saved.batchPauseMin);
     } catch {}
   }, []);
 
@@ -144,6 +163,11 @@ function WhatsAppInner() {
     template?: string;
     offer?: string;
     tone?: string;
+    minDelaySec?: number;
+    maxDelaySec?: number;
+    useBatches?: boolean;
+    batchSize?: number;
+    batchPauseMin?: number;
   }) {
     try {
       const cur = JSON.parse(localStorage.getItem("ml-evo-cfg") || "{}");
@@ -357,6 +381,25 @@ function WhatsAppInner() {
     });
   }
 
+  async function sleepCountdown(seconds: number, label: string) {
+    let left = Math.max(1, Math.round(seconds));
+    setWaitBanner({ label, secondsLeft: left });
+    while (left > 0 && !cancelRef.current) {
+      await new Promise((r) => setTimeout(r, 1000));
+      left--;
+      if (!cancelRef.current && left > 0) {
+        setWaitBanner({ label, secondsLeft: left });
+      }
+    }
+    setWaitBanner(null);
+  }
+
+  function formatCountdown(sec: number): string {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return m > 0 ? `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${s}s`;
+  }
+
   async function handleDispatch() {
     if (!status?.conectado) {
       setConnMsg("Conecte seu WhatsApp via QR Code antes de iniciar os envios.");
@@ -365,21 +408,44 @@ function WhatsAppInner() {
     const targets = allPhoneLeads.filter((x) => selectedIdx.has(x.idx) && !x.sentInfo);
     if (!targets.length || !template.trim()) return;
 
-    saveEvoCfg({ template, offer, tone });
+    const safeMin = Math.max(1, Number(minDelaySec) || 2);
+    const safeMax = Math.max(safeMin, Number(maxDelaySec) || safeMin);
+    const safeBatch = Math.max(1, Number(batchSize) || 10);
+    const safePauseMin = Math.max(0, Number(batchPauseMin) || 0);
+    const totalBatches = useBatches && targets.length > safeBatch ? Math.ceil(targets.length / safeBatch) : 1;
+
+    saveEvoCfg({
+      template,
+      offer,
+      tone,
+      minDelaySec: safeMin,
+      maxDelaySec: safeMax,
+      useBatches,
+      batchSize: safeBatch,
+      batchPauseMin: safePauseMin,
+    });
     setDispatching(true);
+    setWaitBanner(null);
     cancelRef.current = false;
-    setProgress({ done: 0, total: targets.length, ok: 0, fail: 0 });
+    setProgress({
+      done: 0,
+      total: targets.length,
+      ok: 0,
+      fail: 0,
+      batchCur: 1,
+      batchTotal: totalBatches,
+    });
     const initialMap: Record<number, { state: SendState; detail?: string }> = {};
     targets.forEach((t) => (initialMap[t.idx] = { state: "idle" }));
     setSendMap(initialMap);
 
     let ok = 0;
     let fail = 0;
-    const waitMs = Math.max(3, Number(delaySec) || 6) * 1000;
 
     for (let i = 0; i < targets.length; i++) {
       if (cancelRef.current) break;
       const t = targets[i];
+      const currentBatch = useBatches ? Math.floor(i / safeBatch) + 1 : 1;
 
       let finalMessage = aiMap[t.idx]?.mensagem?.trim() || "";
       if (!finalMessage && autoAiDispatch && aiStatus?.configured) {
@@ -439,11 +505,33 @@ function WhatsAppInner() {
           },
         }));
       }
-      setProgress({ done: i + 1, total: targets.length, ok, fail });
-      if (i < targets.length - 1 && !cancelRef.current) {
-        await new Promise((r) => setTimeout(r, waitMs));
+      setProgress({
+        done: i + 1,
+        total: targets.length,
+        ok,
+        fail,
+        batchCur: currentBatch,
+        batchTotal: totalBatches,
+      });
+
+      const hasMore = i < targets.length - 1;
+      if (hasMore && !cancelRef.current) {
+        const finishedBatch = useBatches && safePauseMin > 0 && (i + 1) % safeBatch === 0;
+        if (finishedBatch) {
+          await sleepCountdown(
+            safePauseMin * 60,
+            `Pausa anti-ban após lote ${currentBatch}/${totalBatches}`
+          );
+        } else {
+          const randomSec =
+            safeMin === safeMax
+              ? safeMin
+              : Math.floor(Math.random() * (safeMax - safeMin + 1)) + safeMin;
+          await sleepCountdown(randomSec, "Intervalo humano entre envios");
+        }
       }
     }
+    setWaitBanner(null);
     setDispatching(false);
   }
 
@@ -1097,38 +1185,180 @@ function WhatsAppInner() {
               </div>
             )}
 
-            {/* Rodapé de disparo */}
-            <div className="pt-4 border-t border-slate-100 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={autoAiDispatch}
-                    onChange={(e) => setAutoAiDispatch(e.target.checked)}
-                    className="w-4 h-4 accent-violet-600"
-                  />
-                  Personalizar cada empresa com IA no disparo
-                </label>
+            {/* Rodapé de disparo — Cadência Anti-Ban (Intervalo aleatório + Lotes) */}
+            <div className="pt-4 border-t border-slate-100 space-y-3.5">
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={autoAiDispatch}
+                  disabled={dispatching}
+                  onChange={(e) => setAutoAiDispatch(e.target.checked)}
+                  className="w-4 h-4 accent-violet-600"
+                />
+                Personalizar cada empresa com IA automaticamente no disparo
+              </label>
 
-                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600">
-                  <span>Intervalo:</span>
-                  <input
-                    type="number"
-                    min={3}
-                    max={120}
-                    value={delaySec}
-                    onChange={(e) => setDelaySec(Math.max(3, Number(e.target.value)))}
-                    className="w-14 h-8 px-2 rounded-lg bg-slate-50 border border-slate-200 font-mono text-xs text-center"
-                  />
-                  <span className="text-slate-400">seg</span>
-                </label>
+              {/* Painel de Cadência Anti-Ban */}
+              <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                    <Clock className="w-3.5 h-3.5 text-blue-600" />
+                    Cadência anti-ban (evita parecer robô)
+                  </span>
+                  <div className="flex flex-wrap gap-1">
+                    {[
+                      { lbl: "2–5s · Lote 10", min: 2, max: 5, bs: 10, pm: 5 },
+                      { lbl: "5–12s · Lote 15", min: 5, max: 12, bs: 15, pm: 5 },
+                      { lbl: "10–20s · Lote 10", min: 10, max: 20, bs: 10, pm: 10 },
+                    ].map((p) => (
+                      <button
+                        key={p.lbl}
+                        type="button"
+                        disabled={dispatching}
+                        onClick={() => {
+                          setMinDelaySec(p.min);
+                          setMaxDelaySec(p.max);
+                          setUseBatches(true);
+                          setBatchSize(p.bs);
+                          setBatchPauseMin(p.pm);
+                        }}
+                        className="h-6 px-2 rounded-md bg-white border border-slate-200 hover:border-blue-300 hover:text-blue-700 text-[10px] font-semibold text-slate-600 transition"
+                      >
+                        {p.lbl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Intervalo aleatório entre envios */}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-600 font-medium">
+                    Intervalo aleatório entre mensagens:
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-slate-400">de</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={120}
+                      disabled={dispatching}
+                      value={minDelaySec}
+                      onChange={(e) => {
+                        const v = Math.max(1, Number(e.target.value) || 1);
+                        setMinDelaySec(v);
+                        if (v > maxDelaySec) setMaxDelaySec(v);
+                      }}
+                      className="w-14 h-8 px-2 rounded-lg bg-white border border-slate-200 font-mono text-xs text-center font-semibold"
+                    />
+                    <span className="text-slate-400">a</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={300}
+                      disabled={dispatching}
+                      value={maxDelaySec}
+                      onChange={(e) =>
+                        setMaxDelaySec(Math.max(minDelaySec, Number(e.target.value) || minDelaySec))
+                      }
+                      className="w-14 h-8 px-2 rounded-lg bg-white border border-slate-200 font-mono text-xs text-center font-semibold"
+                    />
+                    <span className="text-slate-400">seg</span>
+                  </div>
+                </div>
+
+                {/* Divisão em lotes */}
+                <div className="pt-2.5 border-t border-slate-200/70 space-y-2">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={useBatches}
+                      disabled={dispatching}
+                      onChange={(e) => setUseBatches(e.target.checked)}
+                      className="w-3.5 h-3.5 accent-blue-600"
+                    />
+                    <Layers className="w-3.5 h-3.5 text-slate-400" />
+                    Dividir disparos grandes em lotes com pausa
+                  </label>
+
+                  {useBatches && (
+                    <div className="flex flex-wrap items-center gap-3 pl-5 text-xs text-slate-600">
+                      <label className="inline-flex items-center gap-1.5">
+                        <span>Enviar</span>
+                        <input
+                          type="number"
+                          min={2}
+                          max={200}
+                          disabled={dispatching}
+                          value={batchSize}
+                          onChange={(e) => setBatchSize(Math.max(2, Number(e.target.value) || 10))}
+                          className="w-14 h-8 px-2 rounded-lg bg-white border border-slate-200 font-mono text-xs text-center font-semibold"
+                        />
+                        <span>por lote</span>
+                      </label>
+                      <label className="inline-flex items-center gap-1.5">
+                        <span>e pausar</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={120}
+                          disabled={dispatching}
+                          value={batchPauseMin}
+                          onChange={(e) => setBatchPauseMin(Math.max(1, Number(e.target.value) || 5))}
+                          className="w-14 h-8 px-2 rounded-lg bg-white border border-slate-200 font-mono text-xs text-center font-semibold"
+                        />
+                        <span>min entre lotes</span>
+                      </label>
+                    </div>
+                  )}
+                </div>
+
+                {/* Resumo da cadência para a seleção atual */}
+                {selectedIdx.size > 0 && (
+                  <div className="text-[11px] text-slate-500 pt-1">
+                    Plano:{" "}
+                    <strong className="text-slate-700">
+                      {selectedIdx.size} empresa(s)
+                    </strong>
+                    {useBatches && selectedIdx.size > batchSize ? (
+                      <>
+                        {" "}
+                        em{" "}
+                        <strong className="text-blue-700">
+                          {Math.ceil(selectedIdx.size / Math.max(1, batchSize))} lotes de {batchSize}
+                        </strong>{" "}
+                        (pausa de {batchPauseMin} min entre lotes)
+                      </>
+                    ) : null}{" "}
+                    · intervalo aleatório de{" "}
+                    <strong className="text-slate-700">
+                      {minDelaySec}s–{maxDelaySec}s
+                    </strong>
+                    .
+                  </div>
+                )}
               </div>
+
+              {/* Banner de contagem regressiva ao vivo durante o disparo */}
+              {waitBanner && (
+                <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                  <span className="inline-flex items-center gap-2 font-medium">
+                    <Clock className="w-3.5 h-3.5 animate-pulse shrink-0" />
+                    {waitBanner.label}
+                  </span>
+                  <span className="font-mono font-bold text-amber-900 tabular-nums">
+                    {formatCountdown(waitBanner.secondsLeft)}
+                  </span>
+                </div>
+              )}
 
               {progress.total > 0 && (
                 <div className="space-y-1">
                   <div className="flex justify-between text-xs font-mono text-slate-600">
                     <span>
                       Progresso: {progress.done}/{progress.total}
+                      {progress.batchTotal > 1
+                        ? ` · Lote ${progress.batchCur}/${progress.batchTotal}`
+                        : ""}
                     </span>
                     <span className="text-emerald-700">
                       {progress.ok} enviadas · {progress.fail} erros
