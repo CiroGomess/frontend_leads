@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock,
+  Globe,
   Layers,
   Loader2,
   MessageCircle,
@@ -116,6 +117,7 @@ function WhatsAppInner() {
   const [rows, setRows] = useState<LeadRow[]>([]);
   const [filterQ, setFilterQ] = useState("");
   const [statusFilter, setStatusFilter] = useState<LeadStatusFilter>("pending");
+  const [onlyNoSite, setOnlyNoSite] = useState(false);
   const [sentHistory, setSentHistory] = useState<Record<string, SentRecord>>({});
   const [selectedIdx, setSelectedIdx] = useState<Set<number>>(new Set());
   const [template, setTemplate] = useState(DEFAULT_TEMPLATE);
@@ -259,16 +261,24 @@ function WhatsAppInner() {
       .map((row, idx) => {
         const digits = normalizePhoneDigits(row.phone);
         const sentInfo = digits ? sentHistory[digits] : undefined;
-        return { idx, row, digits, sentInfo };
+        const hasSite = Boolean((row.website || "").trim());
+        return { idx, row, digits, sentInfo, hasSite };
       })
-      .filter(({ row }) => {
+      .filter(({ row, hasSite }) => {
         if (!(row.phone || "").trim()) return false;
+        if (onlyNoSite && hasSite) return false;
         if (!q) return true;
         return `${row.title || ""} ${row.category || ""} ${row.phone || ""}`
           .toLowerCase()
           .includes(q);
       });
-  }, [rows, filterQ, sentHistory]);
+  }, [rows, filterQ, sentHistory, onlyNoSite]);
+
+  const noSiteTotal = useMemo(
+    () =>
+      rows.filter((r) => Boolean((r.phone || "").trim()) && !(r.website || "").trim()).length,
+    [rows]
+  );
 
   const pendingCount = useMemo(
     () => allPhoneLeads.filter((x) => !x.sentInfo).length,
@@ -832,28 +842,46 @@ function WhatsAppInner() {
               </div>
             </div>
 
-            {/* Filtro Pendentes / Já enviados / Todos */}
-            <div className="inline-flex p-1 rounded-xl bg-slate-100 gap-0.5">
-              {(
-                [
-                  ["pending", `Pendentes (${pendingCount})`],
-                  ["sent", `Já enviados (${sentCount})`],
-                  ["all", `Todos (${allPhoneLeads.length})`],
-                ] as [LeadStatusFilter, string][]
-              ).map(([key, lbl]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setStatusFilter(key)}
-                  className={`h-7 px-3 rounded-lg text-xs font-semibold transition ${
-                    statusFilter === key
-                      ? "bg-white text-slate-900 shadow-xs"
-                      : "text-slate-500 hover:text-slate-800"
-                  }`}
-                >
-                  {lbl}
-                </button>
-              ))}
+            {/* Filtro Pendentes / Já enviados / Todos + Filtro Só sem site */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex p-1 rounded-xl bg-slate-100 gap-0.5">
+                {(
+                  [
+                    ["pending", `Pendentes (${pendingCount})`],
+                    ["sent", `Já enviados (${sentCount})`],
+                    ["all", `Todos (${allPhoneLeads.length})`],
+                  ] as [LeadStatusFilter, string][]
+                ).map(([key, lbl]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setStatusFilter(key)}
+                    className={`h-7 px-3 rounded-lg text-xs font-semibold transition ${
+                      statusFilter === key
+                        ? "bg-white text-slate-900 shadow-xs"
+                        : "text-slate-500 hover:text-slate-800"
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setOnlyNoSite((v) => !v);
+                  setSelectedIdx(new Set());
+                }}
+                className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border text-xs font-semibold transition ${
+                  onlyNoSite
+                    ? "bg-amber-500 border-amber-500 text-white shadow-xs"
+                    : "bg-amber-50/70 border-amber-200 text-amber-800 hover:bg-amber-100/70"
+                }`}
+              >
+                <Globe className="w-3.5 h-3.5" />
+                Só sem site ({noSiteTotal})
+              </button>
             </div>
           </div>
 
