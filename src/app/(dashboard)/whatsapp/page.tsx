@@ -664,19 +664,19 @@ function WhatsAppInner() {
 
         {/* Painel expansível: Oferta & Tom da IA */}
         {showAiDrawer && (
-          <div className="px-5 py-4 bg-violet-50/40 border-t border-slate-100 grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-3">
-            <label className="space-y-1 text-xs font-semibold text-slate-700">
-              <span>O que você vende / oferece para essas empresas?</span>
+          <div className="px-5 py-4 bg-violet-50/40 border-t border-slate-100 grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-4 items-end">
+            <label className="block space-y-1.5 text-xs font-semibold text-slate-700">
+              <span>O que você oferece para essas empresas?</span>
               <input
                 value={offer}
                 onChange={(e) => setOffer(e.target.value)}
                 onBlur={() => saveEvoCfg({ offer })}
                 placeholder="Ex.: Gestão de tráfego pago, criação de site e automação no WhatsApp"
-                className="w-full h-9 px-3 rounded-lg bg-white border border-slate-200 focus:border-violet-600 text-xs font-normal text-slate-900 outline-none"
+                className="w-full h-10 px-3.5 rounded-xl bg-white border border-slate-200 focus:border-violet-600 focus:ring-4 focus:ring-violet-600/10 text-xs font-normal text-slate-900 outline-none transition"
               />
             </label>
-            <label className="space-y-1 text-xs font-semibold text-slate-700">
-              <span>Tom de voz da IA ({aiStatus?.model || "intellect-4:free"})</span>
+            <label className="block space-y-1.5 text-xs font-semibold text-slate-700">
+              <span>Tom da abordagem</span>
               <select
                 value={tone}
                 onChange={(e) => {
@@ -684,7 +684,7 @@ function WhatsAppInner() {
                   setTone(v);
                   saveEvoCfg({ tone: v });
                 }}
-                className="w-full h-9 px-3 rounded-lg bg-white border border-slate-200 focus:border-violet-600 text-xs font-semibold text-slate-900 outline-none"
+                className="w-full h-10 px-3 rounded-xl bg-white border border-slate-200 focus:border-violet-600 focus:ring-4 focus:ring-violet-600/10 text-xs font-semibold text-slate-900 outline-none transition"
               >
                 <option value="consultivo">Consultivo (Especialista)</option>
                 <option value="direto">Direto ao ponto (Executivo)</option>
