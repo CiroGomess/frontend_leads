@@ -19,7 +19,6 @@ import {
   RotateCcw,
   Search,
   Send,
-  Settings2,
   Sparkles,
   Square,
   XCircle,
@@ -86,13 +85,8 @@ function WhatsAppInner() {
   const searchParams = useSearchParams();
   const initialJob = searchParams.get("job") || "";
 
-  // Painéis expansíveis do topo (evitam poluição visual)
-  const [openDrawer, setOpenDrawer] = useState<"none" | "evo" | "ai">("none");
-
-  // Config Evolution
-  const [apiUrl, setApiUrl] = useState("");
-  const [apiKey, setApiKey] = useState("");
-  const [instanceName, setInstanceName] = useState("");
+  // Painel expansível de Oferta & IA
+  const [showAiDrawer, setShowAiDrawer] = useState(false);
 
   // Status & QR Code Evolution
   const [status, setStatus] = useState<EvoStatus | null>(null);
@@ -145,9 +139,6 @@ function WhatsAppInner() {
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("ml-evo-cfg") || "{}");
-      if (saved.apiUrl) setApiUrl(saved.apiUrl);
-      if (saved.apiKey) setApiKey(saved.apiKey);
-      if (saved.instanceName) setInstanceName(saved.instanceName);
       if (saved.template) setTemplate(saved.template);
       if (saved.offer) setOffer(saved.offer);
       if (saved.tone) setTone(saved.tone);
@@ -160,9 +151,6 @@ function WhatsAppInner() {
   }, []);
 
   function saveEvoCfg(next?: {
-    apiUrl?: string;
-    apiKey?: string;
-    instanceName?: string;
     template?: string;
     offer?: string;
     tone?: string;
@@ -178,21 +166,9 @@ function WhatsAppInner() {
     } catch {}
   }
 
-  function evoBody() {
-    const b: Record<string, string> = {};
-    if (apiUrl.trim()) b.api_url = apiUrl.trim();
-    if (apiKey.trim()) b.api_key = apiKey.trim();
-    if (instanceName.trim()) b.instance = instanceName.trim();
-    return b;
-  }
-
   async function refreshStatus() {
-    const qs = new URLSearchParams();
-    if (apiUrl.trim()) qs.set("api_url", apiUrl.trim());
-    if (apiKey.trim()) qs.set("api_key", apiKey.trim());
-    if (instanceName.trim()) qs.set("instance", instanceName.trim());
     try {
-      const st = await apiFetch<EvoStatus>(`/api/v1/whatsapp/status?${qs.toString()}`);
+      const st = await apiFetch<EvoStatus>("/api/v1/whatsapp/status");
       setStatus(st);
       if (st.conectado) setQrCode(null);
     } catch {}
@@ -221,7 +197,7 @@ function WhatsAppInner() {
     refreshStatus();
     const id = setInterval(refreshStatus, qrCode ? 4000 : 12000);
     return () => clearInterval(id);
-  }, [qrCode, apiUrl, apiKey, instanceName]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [qrCode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     apiFetch<JobItem[] | null>("/api/v1/jobs")
@@ -350,11 +326,10 @@ function WhatsAppInner() {
   async function handleConnect() {
     setLoadingConn(true);
     setConnMsg("");
-    saveEvoCfg({ apiUrl, apiKey, instanceName });
     try {
       const res = await apiFetch<EvoConnectRes>("/api/v1/whatsapp/connect", {
         method: "POST",
-        body: JSON.stringify(evoBody()),
+        body: JSON.stringify({}),
       });
       setStatus(res);
       setConnMsg(res.mensagem || "");
@@ -373,7 +348,7 @@ function WhatsAppInner() {
     try {
       const res = await apiFetch<EvoConnectRes>("/api/v1/whatsapp/disconnect", {
         method: "POST",
-        body: JSON.stringify(evoBody()),
+        body: JSON.stringify({}),
       });
       setQrCode(null);
       setConnMsg(res.mensagem || "Desconectado.");
@@ -479,7 +454,6 @@ function WhatsAppInner() {
           {
             method: "POST",
             body: JSON.stringify({
-              ...evoBody(),
               phone: t.row.phone || "",
               text: finalMessage,
               job_id: selectedJobId,
@@ -618,9 +592,9 @@ function WhatsAppInner() {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setOpenDrawer((d) => (d === "ai" ? "none" : "ai"))}
+              onClick={() => setShowAiDrawer((v) => !v)}
               className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border text-xs font-semibold transition ${
-                openDrawer === "ai"
+                showAiDrawer
                   ? "bg-violet-50 border-violet-300 text-violet-700"
                   : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
               }`}
@@ -628,23 +602,7 @@ function WhatsAppInner() {
               <Sparkles className="w-3.5 h-3.5 text-violet-600" />
               Oferta &amp; IA
               <ChevronDown
-                className={`w-3.5 h-3.5 transition-transform ${openDrawer === "ai" ? "rotate-180" : ""}`}
-              />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setOpenDrawer((d) => (d === "evo" ? "none" : "evo"))}
-              className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border text-xs font-semibold transition ${
-                openDrawer === "evo"
-                  ? "bg-blue-50 border-blue-300 text-blue-700"
-                  : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              <Settings2 className="w-3.5 h-3.5" />
-              Evo API
-              <ChevronDown
-                className={`w-3.5 h-3.5 transition-transform ${openDrawer === "evo" ? "rotate-180" : ""}`}
+                className={`w-3.5 h-3.5 transition-transform ${showAiDrawer ? "rotate-180" : ""}`}
               />
             </button>
 
@@ -685,7 +643,7 @@ function WhatsAppInner() {
         </div>
 
         {/* Painel expansível: Oferta & Tom da IA */}
-        {openDrawer === "ai" && (
+        {showAiDrawer && (
           <div className="px-5 py-4 bg-violet-50/40 border-t border-slate-100 grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-3">
             <label className="space-y-1 text-xs font-semibold text-slate-700">
               <span>O que você vende / oferece para essas empresas?</span>
@@ -712,40 +670,6 @@ function WhatsAppInner() {
                 <option value="direto">Direto ao ponto (Executivo)</option>
                 <option value="amigavel">Amigável (Conversa natural)</option>
               </select>
-            </label>
-          </div>
-        )}
-
-        {/* Painel expansível: Servidor Evolution API */}
-        {openDrawer === "evo" && (
-          <div className="px-5 py-4 bg-slate-50 border-t border-slate-100 grid grid-cols-1 md:grid-cols-3 gap-3">
-            <label className="space-y-1 text-xs font-semibold text-slate-700">
-              <span>URL da Evolution API</span>
-              <input
-                value={apiUrl}
-                onChange={(e) => setApiUrl(e.target.value)}
-                placeholder="https://sua-evolution.up.railway.app"
-                className="w-full h-9 px-3 rounded-lg bg-white border border-slate-200 text-xs font-mono"
-              />
-            </label>
-            <label className="space-y-1 text-xs font-semibold text-slate-700">
-              <span>API Key Global</span>
-              <input
-                type="password"
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                placeholder="Chave da Evolution API"
-                className="w-full h-9 px-3 rounded-lg bg-white border border-slate-200 text-xs font-mono"
-              />
-            </label>
-            <label className="space-y-1 text-xs font-semibold text-slate-700">
-              <span>Instância (opcional)</span>
-              <input
-                value={instanceName}
-                onChange={(e) => setInstanceName(e.target.value)}
-                placeholder={status?.instancia || "automático por usuário"}
-                className="w-full h-9 px-3 rounded-lg bg-white border border-slate-200 text-xs font-mono"
-              />
             </label>
           </div>
         )}
@@ -1172,7 +1096,7 @@ function WhatsAppInner() {
                       A OpenRouter lê o site, avaliações, categoria e contatos da empresa para criar uma mensagem que converte.{" "}
                       <button
                         type="button"
-                        onClick={() => setOpenDrawer("ai")}
+                        onClick={() => setShowAiDrawer(true)}
                         className="text-violet-600 font-semibold hover:underline"
                       >
                         Editar minha oferta
