@@ -119,6 +119,7 @@ function WhatsAppInner() {
   const [sentHistory, setSentHistory] = useState<Record<string, SentRecord>>({});
   const [selectedIdx, setSelectedIdx] = useState<Set<number>>(new Set());
   const [template, setTemplate] = useState(DEFAULT_TEMPLATE);
+  const templateRef = useRef<HTMLTextAreaElement | null>(null);
   const [minDelaySec, setMinDelaySec] = useState(2);
   const [maxDelaySec, setMaxDelaySec] = useState(5);
   const [useBatches, setUseBatches] = useState(true);
@@ -1154,20 +1155,64 @@ function WhatsAppInner() {
               </div>
             ) : (
               <div className="space-y-3">
-                <div className="flex flex-wrap gap-1.5">
-                  {["{empresa}", "{categoria}", "{endereco}"].map((v) => (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {["{empresa}", "{categoria}", "{endereco}"].map((v) => {
+                      const alreadyUsed = template.toLowerCase().includes(v.toLowerCase());
+                      return (
+                        <button
+                          key={v}
+                          type="button"
+                          disabled={alreadyUsed}
+                          title={
+                            alreadyUsed
+                              ? `${v} já está incluído na mensagem`
+                              : `Inserir ${v} na mensagem`
+                          }
+                          onClick={() => {
+                            if (alreadyUsed) return;
+                            const el = templateRef.current;
+                            if (el && typeof el.selectionStart === "number") {
+                              const start = el.selectionStart;
+                              const end = el.selectionEnd;
+                              const before = template.slice(0, start);
+                              const after = template.slice(end);
+                              const sep = before && !before.endsWith(" ") ? " " : "";
+                              const next = `${before}${sep}${v}${after}`;
+                              setTemplate(next);
+                              setTimeout(() => {
+                                el.focus();
+                                const pos = start + sep.length + v.length;
+                                el.setSelectionRange(pos, pos);
+                              }, 0);
+                            } else {
+                              setTemplate((t) => `${t.trimEnd()} ${v}`);
+                            }
+                          }}
+                          className={`h-7 px-2.5 rounded-lg font-mono text-xs font-semibold transition ${
+                            alreadyUsed
+                              ? "bg-blue-50 text-blue-600 border border-blue-200 cursor-default"
+                              : "bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700"
+                          }`}
+                        >
+                          {alreadyUsed ? `✓ ${v}` : `+ ${v}`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {template !== DEFAULT_TEMPLATE && (
                     <button
-                      key={v}
                       type="button"
-                      onClick={() => setTemplate((t) => `${t} ${v}`)}
-                      className="h-7 px-2.5 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-700 font-mono text-xs font-semibold text-slate-700 transition"
+                      onClick={() => setTemplate(DEFAULT_TEMPLATE)}
+                      className="text-[11px] font-semibold text-slate-400 hover:text-slate-700 transition"
                     >
-                      + {v}
+                      Restaurar padrão
                     </button>
-                  ))}
+                  )}
                 </div>
 
                 <textarea
+                  ref={templateRef}
                   rows={5}
                   value={template}
                   onChange={(e) => setTemplate(e.target.value)}
