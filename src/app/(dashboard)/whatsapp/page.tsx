@@ -21,6 +21,7 @@ import {
   Send,
   Sparkles,
   Square,
+  X,
   XCircle,
 } from "lucide-react";
 import { JobItem, LeadRow, apiFetch } from "@/lib/api";
@@ -138,6 +139,11 @@ function WhatsAppInner() {
     batchTotal: 0,
   });
   const [waitBanner, setWaitBanner] = useState<{ label: string; secondsLeft: number } | null>(null);
+  const [errorModal, setErrorModal] = useState<{
+    title: string;
+    phone: string;
+    detail: string;
+  } | null>(null);
 
   useEffect(() => {
     try {
@@ -954,6 +960,22 @@ function WhatsAppInner() {
                             </span>
                           )}
                         </div>
+                        {st?.state === "error" && st.detail && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setErrorModal({
+                                title: row.title || "Empresa",
+                                phone: row.phone || "—",
+                                detail: st.detail || "Erro desconhecido no envio.",
+                              });
+                            }}
+                            className="mt-1 text-left text-[11px] font-medium text-red-600 hover:text-red-700 hover:underline truncate max-w-full block"
+                          >
+                            Motivo: {st.detail}
+                          </button>
+                        )}
                       </div>
                     </div>
 
@@ -993,32 +1015,45 @@ function WhatsAppInner() {
                       )}
 
                       {st && !isAlreadySent && (
-                        <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                            st.state === "sent"
-                              ? "bg-emerald-50 text-emerald-700"
-                              : st.state === "error"
-                              ? "bg-red-50 text-red-600"
+                        st.state === "error" ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setErrorModal({
+                                title: row.title || "Empresa",
+                                phone: row.phone || "—",
+                                detail: st.detail || "Erro desconhecido no envio.",
+                              })
+                            }
+                            title="Clique para ver o motivo detalhado do erro"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-50 text-red-600 hover:bg-red-100 border border-red-200/80 transition"
+                          >
+                            <XCircle className="w-3 h-3" />
+                            Ver erro
+                          </button>
+                        ) : (
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                              st.state === "sent"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : st.state === "analyzing"
+                                ? "bg-violet-50 text-violet-700"
+                                : st.state === "sending"
+                                ? "bg-amber-50 text-amber-700"
+                                : "bg-slate-100 text-slate-500"
+                            }`}
+                            title={st.detail || ""}
+                          >
+                            {st.state === "sent" && <CheckCircle2 className="w-3 h-3" />}
+                            {st.state === "sent"
+                              ? "Enviado"
                               : st.state === "analyzing"
-                              ? "bg-violet-50 text-violet-700"
+                              ? "IA…"
                               : st.state === "sending"
-                              ? "bg-amber-50 text-amber-700"
-                              : "bg-slate-100 text-slate-500"
-                          }`}
-                          title={st.detail || ""}
-                        >
-                          {st.state === "sent" && <CheckCircle2 className="w-3 h-3" />}
-                          {st.state === "error" && <XCircle className="w-3 h-3" />}
-                          {st.state === "sent"
-                            ? "Enviado"
-                            : st.state === "error"
-                            ? "Erro"
-                            : st.state === "analyzing"
-                            ? "IA…"
-                            : st.state === "sending"
-                            ? "Enviando"
-                            : "Fila"}
-                        </span>
+                              ? "Enviando"
+                              : "Fila"}
+                          </span>
+                        )
                       )}
                     </div>
                   </div>
@@ -1469,6 +1504,60 @@ function WhatsAppInner() {
         onConfirm={handleDisconnect}
         onClose={() => setConfirmDisconnectOpen(false)}
       />
+
+      {/* Modal de detalhe do erro de envio */}
+      {errorModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4"
+          onClick={() => setErrorModal(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+                  <XCircle className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-display text-sm font-bold text-slate-900 truncate">
+                    Falha no envio para {errorModal.title}
+                  </h3>
+                  <p className="text-xs font-mono text-slate-500">{errorModal.phone}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setErrorModal(null)}
+                aria-label="Fechar"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3">
+              <div className="p-3.5 rounded-xl bg-red-50/70 border border-red-200 text-xs text-red-800 leading-relaxed break-words">
+                {errorModal.detail}
+              </div>
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                Dica: telefones fixos (ex.: começando com 3 ou 4) frequentemente não possuem conta ativa no WhatsApp e são recusados automaticamente pela Evolution API.
+              </p>
+            </div>
+
+            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setErrorModal(null)}
+                className="h-9 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+              >
+                Entendi
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
