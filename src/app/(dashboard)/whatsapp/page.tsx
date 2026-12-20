@@ -112,6 +112,7 @@ function WhatsAppInner() {
   const [filterQ, setFilterQ] = useState("");
   const [statusFilter, setStatusFilter] = useState<LeadStatusFilter>("pending");
   const [onlyNoSite, setOnlyNoSite] = useState(false);
+  const [selectedNiche, setSelectedNiche] = useState("__all__");
   const [sentHistory, setSentHistory] = useState<Record<string, SentRecord>>({});
   const [selectedIdx, setSelectedIdx] = useState<Set<number>>(new Set());
   const [template, setTemplate] = useState(DEFAULT_TEMPLATE);
@@ -224,6 +225,7 @@ function WhatsAppInner() {
         const list = Array.isArray(data) ? data : [];
         setRows(list);
         setSelectedIdx(new Set());
+        setSelectedNiche("__all__");
         setSendMap({});
         setAiMap({});
         setFocusedIdx(null);
@@ -231,24 +233,40 @@ function WhatsAppInner() {
       .catch(() => setRows([]));
   }, [selectedJobId]);
 
-  const allPhoneLeads = useMemo(() => {
-    const q = filterQ.trim().toLowerCase();
+  const basePhoneLeads = useMemo(() => {
     return rows
       .map((row, idx) => {
         const digits = normalizePhoneDigits(row.phone);
         const sentInfo = digits ? sentHistory[digits] : undefined;
         const hasSite = Boolean((row.website || "").trim());
-        return { idx, row, digits, sentInfo, hasSite };
+        const niche = (row.category || "").trim() || (row.input_id || "").trim() || "Sem categoria";
+        return { idx, row, digits, sentInfo, hasSite, niche };
       })
       .filter(({ row, hasSite }) => {
         if (!(row.phone || "").trim()) return false;
         if (onlyNoSite && hasSite) return false;
-        if (!q) return true;
-        return `${row.title || ""} ${row.category || ""} ${row.phone || ""}`
-          .toLowerCase()
-          .includes(q);
+        return true;
       });
-  }, [rows, filterQ, sentHistory, onlyNoSite]);
+  }, [rows, sentHistory, onlyNoSite]);
+
+  const nicheOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of basePhoneLeads) {
+      counts.set(item.niche, (counts.get(item.niche) || 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  }, [basePhoneLeads]);
+
+  const allPhoneLeads = useMemo(() => {
+    const q = filterQ.trim().toLowerCase();
+    return basePhoneLeads.filter(({ row, niche }) => {
+      if (selectedNiche !== "__all__" && niche !== selectedNiche) return false;
+      if (!q) return true;
+      return `${row.title || ""} ${row.category || ""} ${row.input_id || ""} ${row.phone || ""}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [basePhoneLeads, selectedNiche, filterQ]);
 
   const noSiteTotal = useMemo(
     () =>
@@ -795,6 +813,7 @@ function WhatsAppInner() {
                 type="button"
                 onClick={() => {
                   setOnlyNoSite((v) => !v);
+                  setSelectedNiche("__all__");
                   setSelectedIdx(new Set());
                 }}
                 className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border text-xs font-semibold transition ${
@@ -807,6 +826,44 @@ function WhatsAppInner() {
                 Só sem site ({noSiteTotal})
               </button>
             </div>
+
+            {/* Filtro por Nicho / Categoria da empresa */}
+            {nicheOptions.length > 1 && (
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+                  Nicho:
+                </span>
+                <select
+                  value={selectedNiche}
+                  onChange={(e) => {
+                    setSelectedNiche(e.target.value);
+                    setSelectedIdx(new Set());
+                  }}
+                  className="flex-1 h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 outline-none focus:bg-white focus:border-blue-600"
+                >
+                  <option value="__all__">
+                    Todos os nichos ({basePhoneLeads.length})
+                  </option>
+                  {nicheOptions.map(([niche, count]) => (
+                    <option key={niche} value={niche}>
+                      {niche} ({count})
+                    </option>
+                  ))}
+                </select>
+                {selectedNiche !== "__all__" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedNiche("__all__");
+                      setSelectedIdx(new Set());
+                    }}
+                    className="h-8 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200/70 text-[11px] font-semibold text-slate-600"
+                  >
+                    Todos
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {jobs.length === 0 ? (
