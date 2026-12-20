@@ -12,6 +12,7 @@ import {
   MapPin,
   Menu,
   MessageCircle,
+  MessagesSquare,
   Plus,
   Search,
   Settings,
@@ -41,6 +42,10 @@ const PAGE_HEADERS: Record<string, { title: string; sub: string }> = {
   "/whatsapp": {
     title: "WhatsApp (Evolution API)",
     sub: "Conecte seu WhatsApp via QR Code, analise empresas com IA e envie abordagens personalizadas.",
+  },
+  "/conversas": {
+    title: "Conversas WhatsApp",
+    sub: "Acompanhe os leads disparados e responda os clientes diretamente por dentro do sistema.",
   },
   "/usuarios": {
     title: "Usuários",
@@ -84,6 +89,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/mapa", label: "Mapa de Empresas", icon: Map },
     { href: "/analises", label: "Análises", icon: BarChart3 },
     { href: "/whatsapp", label: "WhatsApp (Evo API)", icon: MessageCircle },
+    { href: "/conversas", label: "Conversas", icon: MessagesSquare },
   ];
 
   const isAdmin = user.role === "admin";
