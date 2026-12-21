@@ -12,7 +12,6 @@ import {
   MessageCircle,
   MessagesSquare,
   RotateCcw,
-  Search,
   Smile,
   Sparkles,
   Target,
@@ -367,7 +366,6 @@ export default function AgenteIaPage() {
   const [offer, setOffer] = useState(DEFAULT_PRESET.text);
   const [tone, setTone] = useState<"consultivo" | "direto" | "amigavel">("consultivo");
   const [selectedPresetId, setSelectedPresetId] = useState<string>(DEFAULT_PRESET.id);
-  const [presetSearch, setPresetSearch] = useState("");
   const [saved, setSaved] = useState(false);
 
   const isCustomMode = selectedPresetId === "outro";
@@ -454,14 +452,6 @@ export default function AgenteIaPage() {
     return Array.from(map.entries());
   }, []);
 
-  const filteredPresets = useMemo(() => {
-    const q = presetSearch.trim().toLowerCase();
-    if (!q) return OFFER_PRESETS;
-    return OFFER_PRESETS.filter((p) =>
-      `${p.label} ${p.segment} ${p.group} ${p.text}`.toLowerCase().includes(q)
-    );
-  }, [presetSearch]);
-
   const matchedPreset = useMemo(
     () =>
       OFFER_PRESETS.find((p) => p.id === selectedPresetId) ||
@@ -514,110 +504,44 @@ export default function AgenteIaPage() {
         </div>
 
         <div className="p-6 space-y-6">
-          {/* Seletor rápido de 36+ profissões / ramos */}
-          <div className="p-4 rounded-xl bg-violet-50/40 border border-violet-200/60 space-y-3">
+          {/* Seletor limpo de 36 profissões / ramos + Outro */}
+          <div className="p-4 rounded-xl bg-violet-50/40 border border-violet-200/60 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-violet-600" />
-                Escolher modelo pronto por profissão ({OFFER_PRESETS.length} segmentos)
+                Escolher modelo pronto por profissão ({OFFER_PRESETS.length} segmentos + Outro)
               </span>
               <span className="text-[11px] text-slate-500">
                 Preenche automaticamente — você pode editar depois
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-[1fr_200px] gap-2">
-              <select
-                value={selectedPresetId}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (val === "outro") {
-                    selectCustomOther();
-                    return;
-                  }
-                  const found = OFFER_PRESETS.find((p) => p.id === val);
-                  if (found) applyPreset(found);
-                }}
-                className="w-full h-10 px-3 rounded-xl bg-white border border-slate-200 focus:border-violet-600 text-xs font-semibold text-slate-900 outline-none transition"
-              >
-                <option value="outro">
-                  ✦ Outro — Especificar minha profissão / negócio manualmente
-                </option>
-                {groupedPresets.map(([group, items]) => (
-                  <optgroup key={group} label={group}>
-                    {items.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.label} ({p.segment})
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-
-              <div className="flex items-center h-10 px-3 gap-2 rounded-xl bg-white border border-slate-200 focus-within:border-violet-600 transition">
-                <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                <input
-                  value={presetSearch}
-                  onChange={(e) => setPresetSearch(e.target.value)}
-                  placeholder="Filtrar profissão…"
-                  className="bg-transparent text-xs text-slate-900 placeholder:text-slate-400 outline-none w-full"
-                />
-              </div>
-            </div>
-
-            <div className="max-h-36 overflow-y-auto pr-1 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => selectCustomOther(presetSearch.trim() || undefined)}
-                className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border text-left transition ${
-                  isCustomMode
-                    ? "bg-violet-600 border-violet-600 text-white"
-                    : "bg-white border-dashed border-violet-300 text-violet-700 hover:bg-violet-50"
-                }`}
-              >
-                <span className="text-[11px] font-bold truncate">
-                  Outro (especificar o que faço)
-                </span>
-                <span
-                  className={`px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${
-                    isCustomMode ? "bg-white/20 text-white" : "bg-violet-50 text-violet-700"
-                  }`}
-                >
-                  Personalizado
-                </span>
-              </button>
-              {filteredPresets.map((p) => {
-                const isSelected = selectedPresetId === p.id;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => applyPreset(p)}
-                    className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border text-left transition ${
-                      isSelected
-                        ? "bg-violet-600 border-violet-600 text-white"
-                        : "bg-white border-slate-200/80 text-slate-700 hover:border-violet-300 hover:bg-violet-50/50"
-                    }`}
-                  >
-                    <span className="text-[11px] font-semibold truncate">{p.label}</span>
-                    <span
-                      className={`px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${
-                        isSelected
-                          ? "bg-white/20 text-white"
-                          : "bg-slate-100 text-slate-500"
-                      }`}
-                    >
-                      {p.segment}
-                    </span>
-                  </button>
-                );
-              })}
-              {filteredPresets.length === 0 && (
-                <div className="col-span-1 sm:col-span-2 py-2 text-center text-xs text-slate-500">
-                  Não achou na lista? Clique em <strong>Outro (especificar o que faço)</strong> acima para configurar seu ramo livremente.
-                </div>
-              )}
-            </div>
+            <select
+              value={selectedPresetId}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val === "outro") {
+                  selectCustomOther();
+                  return;
+                }
+                const found = OFFER_PRESETS.find((p) => p.id === val);
+                if (found) applyPreset(found);
+              }}
+              className="w-full h-10 px-3.5 rounded-xl bg-white border border-slate-200 focus:border-violet-600 focus:ring-4 focus:ring-violet-600/10 text-xs font-semibold text-slate-900 outline-none transition"
+            >
+              <option value="outro">
+                Outro — Especificar minha profissão / negócio manualmente
+              </option>
+              {groupedPresets.map(([group, items]) => (
+                <optgroup key={group} label={group}>
+                  {items.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label} ({p.segment})
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
           </div>
 
           {isCustomMode && (
