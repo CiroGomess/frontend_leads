@@ -281,7 +281,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen flex bg-[#f4f6fb]">
       {/* Desktop Sidebar — Deep Slate Navy */}
-      <aside className="hidden lg:block w-[264px] shrink-0 sticky top-0 h-screen bg-[#0f172a] border-r border-slate-800 p-4">
+      <aside className="hidden lg:block w-[236px] xl:w-[256px] shrink-0 sticky top-0 h-screen bg-[#0f172a] border-r border-slate-800 p-4">
         {sidebarContent}
       </aside>
 
@@ -301,7 +301,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Header superior harmonizado em Deep Slate Navy */}
-        <header className="sticky top-0 z-20 bg-gradient-to-r from-[#0f172a] via-[#131f38] to-[#172542] border-b border-slate-800/90 px-4 sm:px-8 py-4 shadow-sm">
+        <header className="sticky top-0 z-20 bg-gradient-to-r from-[#0f172a] via-[#131f38] to-[#172542] border-b border-slate-800/90 px-4 sm:px-6 py-3.5 shadow-sm">
           <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <button
@@ -337,7 +337,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 px-4 sm:px-8 py-6 max-w-[1440px] mx-auto w-full">
+        <main className="flex-1 px-4 sm:px-6 py-5 max-w-[1440px] mx-auto w-full min-w-0">
           {children}
         </main>
       </div>

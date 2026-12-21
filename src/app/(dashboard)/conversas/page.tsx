@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowDownToLine,
+  ArrowLeft,
   Bot,
   Check,
   CheckCheck,
@@ -192,6 +193,7 @@ function ConversasInner() {
   const [tab, setTab] = useState<"leads" | "all">("leads");
   const [searchQ, setSearchQ] = useState("");
   const [activePhone, setActivePhone] = useState<string>(initialPhone);
+  const [mobileView, setMobileView] = useState<"list" | "chat">(initialPhone ? "chat" : "list");
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
@@ -209,8 +211,14 @@ function ConversasInner() {
   const [crmStageMap, setCrmStageMap] = useState<Record<string, string>>({});
   const [stageMenuOpen, setStageMenuOpen] = useState(false);
 
-  // Copiloto IA (painel direito)
-  const [showAiPanel, setShowAiPanel] = useState(true);
+  // Copiloto IA (painel direito — aberto por padrão apenas em telas >= 1280px)
+  const [showAiPanel, setShowAiPanel] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth >= 1280) {
+      setShowAiPanel(true);
+    }
+  }, []);
   const [goalKey, setGoalKey] = useState("converter");
   const [customGoal, setCustomGoal] = useState("");
   const [savedOffer, setSavedOffer] = useState("");
@@ -532,16 +540,20 @@ function ConversasInner() {
         </div>
       )}
 
-      {/* Container principal: Lista | Chat | Copiloto IA */}
+      {/* Container principal responsivo: Mobile (lista/chat) | Notebook (2 cols + drawer IA) | Desktop XL (3 cols) */}
       <section
-        className={`rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden grid grid-cols-1 h-[calc(100vh-195px)] min-h-[560px] ${
+        className={`relative rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden grid grid-cols-1 h-[calc(100dvh-170px)] min-h-[520px] ${
           showAiPanel
-            ? "lg:grid-cols-[290px_1fr_320px]"
-            : "lg:grid-cols-[320px_1fr]"
+            ? "lg:grid-cols-[250px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_296px]"
+            : "lg:grid-cols-[280px_minmax(0,1fr)]"
         }`}
       >
         {/* COLUNA ESQUERDA: LISTA DE CONVERSAS */}
-        <aside className="border-r border-slate-200/80 flex flex-col min-h-0 bg-white">
+        <aside
+          className={`border-r border-slate-200/80 flex-col min-h-0 min-w-0 bg-white ${
+            mobileView === "chat" ? "hidden lg:flex" : "flex"
+          }`}
+        >
           <div className="p-3.5 border-b border-slate-100 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="inline-flex p-1 rounded-xl bg-slate-100 flex-1">
@@ -625,7 +637,10 @@ function ConversasInner() {
                   <button
                     key={c.phone_digits}
                     type="button"
-                    onClick={() => setActivePhone(c.phone_digits)}
+                    onClick={() => {
+                      setActivePhone(c.phone_digits);
+                      setMobileView("chat");
+                    }}
                     className={`w-full text-left px-3.5 py-3 flex items-start gap-3 transition ${
                       isActive ? "bg-blue-50/70" : "hover:bg-slate-50"
                     }`}
@@ -673,12 +688,24 @@ function ConversasInner() {
         </aside>
 
         {/* COLUNA CENTRAL: ÁREA DO BATE-PAPO */}
-        <div className="flex flex-col min-h-0 bg-[#f0f4f8]">
+        <div
+          className={`flex-col min-h-0 min-w-0 bg-[#f0f4f8] ${
+            mobileView === "list" ? "hidden lg:flex" : "flex"
+          }`}
+        >
           {activeChat ? (
             <>
               {/* Cabeçalho do chat */}
-              <div className="px-4 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
+              <div className="px-3 sm:px-4 py-3 bg-white border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => setMobileView("list")}
+                    aria-label="Voltar para lista de conversas"
+                    className="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 bg-slate-50 text-slate-600 shrink-0"
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                  </button>
                   <ContactAvatar
                     name={activeChat.name}
                     avatar={activeChat.avatar}
@@ -989,22 +1016,37 @@ function ConversasInner() {
           )}
         </div>
 
-        {/* COLUNA DIREITA: COPILOTO DE CONVERSÃO COM IA (OPENROUTER) */}
+        {/* COLUNA DIREITA: COPILOTO DE CONVERSÃO COM IA (Drawer em < xl, 3ª coluna fixa em >= xl) */}
         {showAiPanel && (
-          <aside className="border-l border-slate-200/80 bg-white flex flex-col min-h-0">
-            <div className="px-4 py-3.5 border-b border-slate-100 flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center shrink-0">
-                <Bot className="w-4 h-4" />
+          <>
+            <div
+              className="xl:hidden fixed inset-0 z-30 bg-slate-950/40 backdrop-blur-xs"
+              onClick={() => setShowAiPanel(false)}
+            />
+            <aside className="fixed xl:static inset-y-0 right-0 z-40 w-[310px] max-w-[90vw] xl:w-auto xl:max-w-none border-l border-slate-200/80 bg-white flex flex-col min-h-0 min-w-0 shadow-2xl xl:shadow-none">
+              <div className="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center shrink-0">
+                    <Bot className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-display text-xs font-bold text-slate-900 truncate">
+                      Copiloto de Conversão (IA)
+                    </h3>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      Analisa a conversa e sugere a resposta
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAiPanel(false)}
+                  aria-label="Fechar Copiloto IA"
+                  className="xl:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <div className="min-w-0">
-                <h3 className="font-display text-xs font-bold text-slate-900">
-                  Copiloto de Conversão (IA)
-                </h3>
-                <p className="text-[11px] text-slate-500 truncate">
-                  Analisa a conversa e sugere a resposta
-                </p>
-              </div>
-            </div>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               {!activeChat ? (
@@ -1120,6 +1162,7 @@ function ConversasInner() {
               )}
             </div>
           </aside>
+          </>
         )}
       </section>
 
