@@ -120,7 +120,7 @@ function WhatsAppInner() {
   const [aiStatus, setAiStatus] = useState<AiStatus | null>(null);
   const [offer, setOffer] = useState(DEFAULT_OFFER);
   const [tone, setTone] = useState<"consultivo" | "direto" | "amigavel">("consultivo");
-  const [autoAiDispatch, setAutoAiDispatch] = useState(false);
+  const [autoAiDispatch, setAutoAiDispatch] = useState(true);
   const [aiMap, setAiMap] = useState<Record<number, AiAnalysis>>({});
   const [analyzingIdx, setAnalyzingIdx] = useState<number | null>(null);
   const [focusedIdx, setFocusedIdx] = useState<number | null>(null);
@@ -176,18 +176,20 @@ function WhatsAppInner() {
       if (saved.template) setTemplate(saved.template);
       if (saved.offer) setOffer(saved.offer);
       if (saved.tone) setTone(saved.tone);
-      if (typeof saved.minDelaySec === "number" && saved.minDelaySec >= 15) {
-        setMinDelaySec(saved.minDelaySec);
-      }
-      if (typeof saved.maxDelaySec === "number" && saved.maxDelaySec >= 25) {
-        setMaxDelaySec(saved.maxDelaySec);
-      }
-      if (typeof saved.useBatches === "boolean") setUseBatches(saved.useBatches);
-      if (typeof saved.batchSize === "number" && saved.batchSize <= 15) {
-        setBatchSize(saved.batchSize);
-      }
-      if (typeof saved.batchPauseMin === "number" && saved.batchPauseMin >= 5) {
-        setBatchPauseMin(saved.batchPauseMin);
+      if (saved.cadenceV2) {
+        if (typeof saved.minDelaySec === "number" && saved.minDelaySec >= 15) {
+          setMinDelaySec(saved.minDelaySec);
+        }
+        if (typeof saved.maxDelaySec === "number" && saved.maxDelaySec >= 25) {
+          setMaxDelaySec(saved.maxDelaySec);
+        }
+        if (typeof saved.useBatches === "boolean") setUseBatches(saved.useBatches);
+        if (typeof saved.batchSize === "number" && saved.batchSize <= 15) {
+          setBatchSize(saved.batchSize);
+        }
+        if (typeof saved.batchPauseMin === "number" && saved.batchPauseMin >= 5) {
+          setBatchPauseMin(saved.batchPauseMin);
+        }
       }
     } catch {}
   }, []);
@@ -204,7 +206,7 @@ function WhatsAppInner() {
   }) {
     try {
       const cur = JSON.parse(localStorage.getItem("ml-evo-cfg") || "{}");
-      localStorage.setItem("ml-evo-cfg", JSON.stringify({ ...cur, ...next }));
+      localStorage.setItem("ml-evo-cfg", JSON.stringify({ ...cur, ...next, cadenceV2: true }));
     } catch {}
   }
 
@@ -357,8 +359,9 @@ function WhatsAppInner() {
           return next;
         });
         const okTot = Object.values(res.results).filter(Boolean).length;
+        if (okTot > 0) setOnlyValidWa(true);
         setConnMsg(
-          `Validação concluída: ${okTot} de ${Object.keys(res.results).length} números possuem WhatsApp ativo!`
+          `Validação concluída: ${okTot} de ${Object.keys(res.results).length} números possuem WhatsApp ativo! Filtro "Só WhatsApp" ativado automaticamente.`
         );
       }
     } catch (e) {
