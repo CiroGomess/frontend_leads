@@ -1499,136 +1499,50 @@ function WhatsAppInner() {
                 </label>
               </div>
 
-              {/* Painel de Cadência Anti-Ban (Proteção reforçada contra restrição do WhatsApp) */}
-              <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-3">
+              {/* Card informativo de Proteção Anti-Ban (cadência automática fixa para proteger a conta) */}
+              <div className="rounded-xl bg-emerald-50/50 border border-emerald-200/80 p-3.5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                    <Clock className="w-3.5 h-3.5 text-emerald-600" />
-                    Cadência anti-ban (proteção de conta)
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                    Proteção Anti-Ban Automática
                   </span>
-                  <div className="flex flex-wrap gap-1">
-                    {[
-                      { lbl: "Ultra Seguro · 45–90s · Lote 5", min: 45, max: 90, bs: 5, pm: 15 },
-                      { lbl: "Seguro · 30–60s · Lote 8", min: 30, max: 60, bs: 8, pm: 12 },
-                      { lbl: "Moderado · 20–40s · Lote 10", min: 20, max: 40, bs: 10, pm: 10 },
-                    ].map((p) => {
-                      const isCur =
-                        minDelaySec === p.min && maxDelaySec === p.max && batchSize === p.bs;
-                      return (
-                        <button
-                          key={p.lbl}
-                          type="button"
-                          disabled={dispatching}
-                          onClick={() => {
-                            setMinDelaySec(p.min);
-                            setMaxDelaySec(p.max);
-                            setUseBatches(true);
-                            setBatchSize(p.bs);
-                            setBatchPauseMin(p.pm);
-                          }}
-                          className={`h-6 px-2 rounded-md border text-[10px] font-semibold transition ${
-                            isCur
-                              ? "bg-emerald-600 border-emerald-600 text-white"
-                              : "bg-white border-slate-200 hover:border-emerald-300 hover:text-emerald-700 text-slate-600"
-                          }`}
-                        >
-                          {p.lbl}
-                        </button>
-                      );
-                    })}
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    Ativa
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                  <div className="rounded-lg bg-white border border-slate-200/80 px-2.5 py-2">
+                    <div className="text-slate-400 font-medium">Intervalo humano</div>
+                    <div className="font-mono font-bold text-slate-800 mt-0.5">
+                      {minDelaySec}s a {maxDelaySec}s
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-white border border-slate-200/80 px-2.5 py-2">
+                    <div className="text-slate-400 font-medium">Envio em lotes</div>
+                    <div className="font-mono font-bold text-slate-800 mt-0.5">
+                      {batchSize} empresas / lote
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-white border border-slate-200/80 px-2.5 py-2">
+                    <div className="text-slate-400 font-medium">Pausa entre lotes</div>
+                    <div className="font-mono font-bold text-slate-800 mt-0.5">
+                      ~{batchPauseMin} min automática
+                    </div>
                   </div>
                 </div>
 
-                {(minDelaySec < 30 || selectedIdx.size > 20) && (
+                <p className="text-[11px] text-slate-600 leading-relaxed">
+                  Para proteger seu WhatsApp contra restrições, os envios simulam digitação humana e respeitam intervalos e pausas automáticas. Recomendado iniciar com{" "}
+                  <strong className="text-slate-800">15 a 20 novos contatos por dia</strong>.
+                </p>
+
+                {selectedIdx.size > 20 && (
                   <div className="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed">
-                    <strong>Proteção de conta:</strong> para evitar nova restrição no WhatsApp, prefira o modo{" "}
-                    <strong>Ultra Seguro (45–90s · lote de 5 · pausa de 15 min)</strong>, dispare no máximo{" "}
-                    <strong>15 a 20 empresas novas por dia</strong> na primeira semana e mantenha a{" "}
-                    <strong>IA ativada</strong> para cada mensagem sair única.
+                    <strong>Dica de segurança:</strong> você selecionou <strong>{selectedIdx.size}</strong> empresas. Para contas novas ou recém-recuperadas, prefira lotes menores (até 20 por dia).
                   </div>
                 )}
-
-                {/* Intervalo aleatório entre envios */}
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="text-slate-600 font-medium">
-                    Intervalo aleatório entre mensagens:
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-slate-400">de</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={120}
-                      disabled={dispatching}
-                      value={minDelaySec}
-                      onChange={(e) => {
-                        const v = Math.max(1, Number(e.target.value) || 1);
-                        setMinDelaySec(v);
-                        if (v > maxDelaySec) setMaxDelaySec(v);
-                      }}
-                      className="w-14 h-8 px-2 rounded-lg bg-white border border-slate-200 font-mono text-xs text-center font-semibold"
-                    />
-                    <span className="text-slate-400">a</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={300}
-                      disabled={dispatching}
-                      value={maxDelaySec}
-                      onChange={(e) =>
-                        setMaxDelaySec(Math.max(minDelaySec, Number(e.target.value) || minDelaySec))
-                      }
-                      className="w-14 h-8 px-2 rounded-lg bg-white border border-slate-200 font-mono text-xs text-center font-semibold"
-                    />
-                    <span className="text-slate-400">seg</span>
-                  </div>
-                </div>
-
-                {/* Divisão em lotes */}
-                <div className="pt-2.5 border-t border-slate-200/70 space-y-2">
-                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={useBatches}
-                      disabled={dispatching}
-                      onChange={(e) => setUseBatches(e.target.checked)}
-                      className="w-3.5 h-3.5 accent-blue-600"
-                    />
-                    <Layers className="w-3.5 h-3.5 text-slate-400" />
-                    Dividir disparos grandes em lotes com pausa
-                  </label>
-
-                  {useBatches && (
-                    <div className="flex flex-wrap items-center gap-3 pl-5 text-xs text-slate-600">
-                      <label className="inline-flex items-center gap-1.5">
-                        <span>Enviar</span>
-                        <input
-                          type="number"
-                          min={2}
-                          max={200}
-                          disabled={dispatching}
-                          value={batchSize}
-                          onChange={(e) => setBatchSize(Math.max(2, Number(e.target.value) || 10))}
-                          className="w-14 h-8 px-2 rounded-lg bg-white border border-slate-200 font-mono text-xs text-center font-semibold"
-                        />
-                        <span>por lote</span>
-                      </label>
-                      <label className="inline-flex items-center gap-1.5">
-                        <span>e pausar</span>
-                        <input
-                          type="number"
-                          min={1}
-                          max={120}
-                          disabled={dispatching}
-                          value={batchPauseMin}
-                          onChange={(e) => setBatchPauseMin(Math.max(1, Number(e.target.value) || 5))}
-                          className="w-14 h-8 px-2 rounded-lg bg-white border border-slate-200 font-mono text-xs text-center font-semibold"
-                        />
-                        <span>min entre lotes</span>
-                      </label>
-                    </div>
-                  )}
-                </div>
 
                 {/* Resumo da cadência para a seleção atual */}
                 {selectedIdx.size > 0 && (
