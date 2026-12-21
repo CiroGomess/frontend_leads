@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   Bot,
   Briefcase,
+  Building2,
   Check,
   CheckCheck,
   MessageCircle,
@@ -17,31 +18,60 @@ import {
   Zap,
 } from "lucide-react";
 
-const DEFAULT_OFFER =
-  "Criação de sites profissionais, posicionamento no Google e automação de atendimento no WhatsApp para gerar mais clientes todos os meses.";
+interface OfferPreset {
+  id: string;
+  label: string;
+  segment: string;
+  text: string;
+  sampleLead: { initials: string; name: string; meta: string };
+}
 
-const OFFER_PRESETS = [
+const OFFER_PRESETS: OfferPreset[] = [
   {
-    label: "Sites + Automação WhatsApp",
-    tag: "Mais usado",
+    id: "construcao",
+    label: "Construção, Reformas & Engenharia",
+    segment: "Construção",
+    text: "Execução de obras comerciais, reformas corporativas, manutenção predial e projetos de engenharia com prazo garantido e orçamento transparente.",
+    sampleLead: { initials: "MR", name: "Mercado Real Supermercados", meta: "4,8★ · Comércio local" },
+  },
+  {
+    id: "advocacia",
+    label: "Advocacia & Assessoria Jurídica B2B",
+    segment: "Jurídico",
+    text: "Assessoria jurídica empresarial preventiva, revisão de contratos, defesa trabalhista e recuperação tributária para proteger o caixa da sua empresa.",
+    sampleLead: { initials: "IT", name: "Indústria TechMetal Ltda", meta: "4,9★ · Empresa local" },
+  },
+  {
+    id: "contabilidade",
+    label: "Contabilidade, Fiscal & BPO Financeiro",
+    segment: "Contabilidade",
+    text: "Contabilidade consultiva, planejamento tributário para reduzir impostos dentro da lei e BPO financeiro completo para organizar o fluxo de caixa.",
+    sampleLead: { initials: "CS", name: "Clínica Saúde Integrada", meta: "4,9★ · Serviços" },
+  },
+  {
+    id: "solar",
+    label: "Energia Solar, Elétrica & Climatização",
+    segment: "Energia",
+    text: "Instalação de energia solar comercial e manutenção elétrica/climatização para reduzir até 85% na conta de energia da sua empresa.",
+    sampleLead: { initials: "PA", name: "Padaria & Confeitaria Central", meta: "4,8★ · Comércio" },
+  },
+  {
+    id: "fornecedor",
+    label: "Fornecedor, Distribuidor & Atacado",
+    segment: "Atacado / B2B",
+    text: "Fornecimento direto de fábrica com tabela diferenciada para empresas, reposição rápida e condições facilitadas de pagamento no boleto.",
+    sampleLead: { initials: "RS", name: "Restaurante Sabor da Casa", meta: "4,7★ · Alimentação" },
+  },
+  {
+    id: "digital",
+    label: "Sites, Tráfego Pago & Automação",
+    segment: "Digital",
     text: "Criação de sites profissionais, posicionamento no Google e automação de atendimento no WhatsApp para gerar mais clientes todos os meses.",
-  },
-  {
-    label: "Tráfego Pago (Google / Meta)",
-    tag: "Performance",
-    text: "Gestão de anúncios no Google e Instagram focada em gerar agendamentos e pedidos de orçamento qualificados todos os dias.",
-  },
-  {
-    label: "Social Media + Posicionamento",
-    tag: "Autoridade",
-    text: "Gestão estratégica de redes sociais, produção de conteúdo profissional e posicionamento digital para atrair clientes da região.",
-  },
-  {
-    label: "Google Meu Negócio (SEO Local)",
-    tag: "Busca Local",
-    text: "Otimização completa do perfil no Google Maps para colocar sua empresa nas primeiras posições das buscas locais e aumentar ligações.",
+    sampleLead: { initials: "CO", name: "Clínica Odonto Sorriso", meta: "4,9★ · Sem site" },
   },
 ];
+
+const DEFAULT_PRESET = OFFER_PRESETS[0];
 
 const TONES: {
   key: "consultivo" | "direto" | "amigavel";
@@ -74,7 +104,9 @@ const TONES: {
 ];
 
 export default function AgenteIaPage() {
-  const [offer, setOffer] = useState(DEFAULT_OFFER);
+  const [companyName, setCompanyName] = useState("");
+  const [businessArea, setBusinessArea] = useState("");
+  const [offer, setOffer] = useState(DEFAULT_PRESET.text);
   const [tone, setTone] = useState<"consultivo" | "direto" | "amigavel">("consultivo");
   const [saved, setSaved] = useState(false);
 
@@ -83,46 +115,84 @@ export default function AgenteIaPage() {
       const raw = localStorage.getItem("ml-evo-cfg");
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed.offer) setOffer(parsed.offer);
+        if (parsed.companyName) setCompanyName(parsed.companyName);
+        if (parsed.businessArea) setBusinessArea(parsed.businessArea);
+        if (parsed.offerRaw || parsed.offer) setOffer(parsed.offerRaw || parsed.offer);
         if (parsed.tone) setTone(parsed.tone);
       }
     } catch {}
   }, []);
+
+  function buildFullOffer(cName: string, area: string, rawOffer: string): string {
+    const parts: string[] = [];
+    if (cName.trim()) parts.push(`Empresa/Profissional: ${cName.trim()}.`);
+    if (area.trim()) parts.push(`Área de atuação: ${area.trim()}.`);
+    parts.push(rawOffer.trim() || DEFAULT_PRESET.text);
+    return parts.join(" ");
+  }
 
   function handleSave(e: React.FormEvent) {
     e.preventDefault();
     try {
       const raw = localStorage.getItem("ml-evo-cfg");
       const cur = raw ? JSON.parse(raw) : {};
+      const offerClean = offer.trim() || DEFAULT_PRESET.text;
       localStorage.setItem(
         "ml-evo-cfg",
-        JSON.stringify({ ...cur, offer: offer.trim() || DEFAULT_OFFER, tone })
+        JSON.stringify({
+          ...cur,
+          companyName: companyName.trim(),
+          businessArea: businessArea.trim(),
+          offerRaw: offerClean,
+          offer: buildFullOffer(companyName, businessArea, offerClean),
+          tone,
+        })
       );
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch {}
   }
 
+  function applyPreset(p: OfferPreset) {
+    setBusinessArea(p.label);
+    setOffer(p.text);
+  }
+
   function handleReset() {
-    setOffer(DEFAULT_OFFER);
+    setCompanyName("");
+    setBusinessArea("");
+    setOffer(DEFAULT_PRESET.text);
     setTone("consultivo");
   }
 
+  const matchedPreset = useMemo(
+    () =>
+      OFFER_PRESETS.find((p) => p.text.trim() === offer.trim()) ||
+      OFFER_PRESETS.find(
+        (p) => businessArea && p.label.toLowerCase().includes(businessArea.toLowerCase())
+      ) ||
+      DEFAULT_PRESET,
+    [offer, businessArea]
+  );
+
   const previewText = useMemo(() => {
-    const cleanOffer = (offer || DEFAULT_OFFER).trim();
-    const shortOffer = cleanOffer.length > 140 ? `${cleanOffer.slice(0, 137)}…` : cleanOffer;
+    const cleanOffer = (offer || DEFAULT_PRESET.text).trim();
+    const shortOffer = cleanOffer.length > 150 ? `${cleanOffer.slice(0, 147)}…` : cleanOffer;
+    const leadName = matchedPreset.sampleLead.name;
+    const introWho = companyName.trim() ? ` Aqui é da ${companyName.trim()}.` : "";
+
     if (tone === "direto") {
-      return `Olá, equipe da Clínica Odonto Sorriso! Vi suas 142 avaliações (4,9★) no Google Maps e notei que ainda não possuem site oficial cadastrado. Trabalhamos com ${shortOffer.toLowerCase()} Posso te enviar um exemplo rápido em 1 minuto?`;
+      return `Olá, equipe da ${leadName}!${introWho} Vi a atuação de vocês na região e trabalhamos com ${shortOffer.toLowerCase()} Posso te enviar uma apresentação objetiva em 1 minuto, sem compromisso?`;
     }
     if (tone === "amigavel") {
-      return `Oi pessoal da Clínica Odonto Sorriso, tudo bem? 😊 Estava vendo o perfil de vocês no Google Maps — parabéns pelas 142 avaliações! Notei que vocês ainda estão sem site por lá. Eu ajudo negócios da região com ${shortOffer.toLowerCase()} Se fizer sentido, posso te mandar uma prévia sem compromisso?`;
+      return `Oi pessoal da ${leadName}, tudo bem? 😊${introWho} Estava conhecendo o trabalho de vocês por aqui e parabéns pela reputação! Nós ajudamos empresas da região com ${shortOffer.toLowerCase()} Se fizer sentido, posso te mandar uma ideia rápida?`;
     }
-    return `Olá, equipe da Clínica Odonto Sorriso! Tudo bem? Vi que vocês têm 4,9 estrelas com 142 avaliações no Google Maps — uma autoridade excelente na região. Percebi que ainda não há um site oficial vinculado, o que costuma fazer clientes escaparem na hora de agendar. Atuamos com ${shortOffer.toLowerCase()} Posso te enviar um exemplo prático de como ficaria para vocês, sem compromisso?`;
-  }, [offer, tone]);
+    return `Olá, equipe da ${leadName}! Tudo bem?${introWho} Vi a excelente reputação de vocês no Google Maps e acredito que podemos agregar bastante ao momento da empresa. Atuamos com ${shortOffer.toLowerCase()} Faz sentido te enviar um resumo rápido de como trabalhamos, sem compromisso?`;
+  }, [offer, tone, companyName, matchedPreset]);
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_390px] gap-5 items-start">
-      {/* COLUNA ESQUERDA: CONFIGURAÇÃO PRINCIPAL */}
+      {/* COLUNA ESQUERDA: CONFIGURAÇÃO ADAPTÁVEL A QUALQUER NEGÓCIO */}
       <form
         onSubmit={handleSave}
         className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden"
@@ -137,7 +207,7 @@ export default function AgenteIaPage() {
                 Perfil da Inteligência Artificial
               </h2>
               <p className="text-xs text-slate-500">
-                Defina sua proposta de valor e o estilo de escrita usado nas abordagens e respostas.
+                Configure seu negócio ou profissão — a IA adapta todas as mensagens e respostas para o seu segmento.
               </p>
             </div>
           </div>
@@ -149,6 +219,35 @@ export default function AgenteIaPage() {
         </div>
 
         <div className="p-6 space-y-6">
+          {/* Identidade do Negócio (para qualquer profissão) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5 text-violet-600" />
+                Sua empresa ou nome profissional
+              </span>
+              <input
+                value={companyName}
+                onChange={(e) => setCompanyName(e.target.value)}
+                placeholder="Ex.: Construtora Silva, Dr. Marcos Advogados…"
+                className="w-full h-10 px-3.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-violet-600 text-xs text-slate-900 outline-none transition"
+              />
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <Briefcase className="w-3.5 h-3.5 text-violet-600" />
+                Seu ramo / profissão
+              </span>
+              <input
+                value={businessArea}
+                onChange={(e) => setBusinessArea(e.target.value)}
+                placeholder="Ex.: Construção Civil, Advocacia, Contabilidade, Atacado…"
+                className="w-full h-10 px-3.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-violet-600 text-xs text-slate-900 outline-none transition"
+              />
+            </label>
+          </div>
+
           {/* Oferta */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
@@ -164,22 +263,22 @@ export default function AgenteIaPage() {
               rows={4}
               value={offer}
               onChange={(e) => setOffer(e.target.value)}
-              placeholder="Descreva seu serviço principal e o benefício que você entrega para o cliente…"
+              placeholder="Descreva seu serviço, produto ou solução e o principal benefício para quem contratar você…"
               className="w-full p-3.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-violet-600 focus:ring-4 focus:ring-violet-600/10 text-xs text-slate-900 leading-relaxed outline-none transition resize-none"
             />
 
             <div className="space-y-2 pt-1">
               <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Modelos prontos (clique para aplicar)
+                Exemplos por profissão / ramo (clique para adaptar)
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {OFFER_PRESETS.map((p) => {
                   const isSelected = offer.trim() === p.text.trim();
                   return (
                     <button
-                      key={p.label}
+                      key={p.id}
                       type="button"
-                      onClick={() => setOffer(p.text)}
+                      onClick={() => applyPreset(p)}
                       className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-left transition ${
                         isSelected
                           ? "bg-violet-50 border-violet-300 text-violet-800"
@@ -194,7 +293,7 @@ export default function AgenteIaPage() {
                             : "bg-white border border-slate-200 text-slate-500"
                         }`}
                       >
-                        {p.tag}
+                        {p.segment}
                       </span>
                     </button>
                   );
@@ -259,7 +358,7 @@ export default function AgenteIaPage() {
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-600 transition"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              Restaurar padrão
+              Limpar
             </button>
             {saved && (
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
@@ -287,7 +386,7 @@ export default function AgenteIaPage() {
                 Prévia da abordagem (WhatsApp)
               </h3>
               <p className="text-[11px] text-slate-400">
-                Simulação com base no tom e na oferta escolhidos
+                Simulação adaptada ao seu ramo e tom escolhidos
               </p>
             </div>
             <span className="px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 text-[10px] font-bold">
@@ -297,11 +396,13 @@ export default function AgenteIaPage() {
 
           <div className="p-4 bg-[#f0f4f8] space-y-2.5">
             <div className="flex items-center gap-2 text-[11px] text-slate-500">
-              <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px] flex items-center justify-center">
-                CO
+              <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px] flex items-center justify-center shrink-0">
+                {matchedPreset.sampleLead.initials}
               </span>
-              <span className="font-semibold text-slate-700">Clínica Odonto Sorriso</span>
-              <span>· 4,9★ · Sem site</span>
+              <span className="font-semibold text-slate-700 truncate">
+                {matchedPreset.sampleLead.name}
+              </span>
+              <span className="shrink-0">· {matchedPreset.sampleLead.meta}</span>
             </div>
 
             <div className="rounded-2xl rounded-br-sm bg-emerald-600 text-white px-3.5 py-3 text-xs leading-relaxed shadow-xs">
