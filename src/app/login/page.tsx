@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import {
   ArrowRight,
+  Bot,
   Check,
   Eye,
   EyeOff,
@@ -11,9 +12,9 @@ import {
   Lock,
   MapPin,
   MessageCircle,
+  Search,
   ShieldCheck,
   Sparkles,
-  Star,
   User,
 } from "lucide-react";
 import { API_BASE, APP_NAME, setAuthToken } from "@/lib/api";
@@ -144,52 +145,75 @@ export default function LoginPage() {
             })}
           </div>
 
-          {/* Preview compacto da operação real */}
-          <div className="rounded-2xl bg-slate-900/75 border border-white/10 p-4 backdrop-blur-md shadow-2xl space-y-3.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-200">
-                Clínicas &amp; Empresas · Raio 5 km
+          {/* Fluxo da plataforma em 4 etapas limpas (sem dados fictícios) */}
+          <div className="rounded-2xl bg-slate-900/70 border border-white/10 p-5 backdrop-blur-md shadow-2xl space-y-3.5">
+            <div className="flex items-center justify-between text-xs border-b border-white/[0.08] pb-3">
+              <span className="font-bold text-slate-200 tracking-wide">
+                Fluxo completo de prospecção
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[11px] font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                Sincronizado
+              <span className="text-[11px] font-medium text-blue-300/90">
+                4 etapas integradas
               </span>
             </div>
 
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.06] text-xs">
-                <div className="min-w-0">
-                  <div className="font-semibold text-white truncate">Odonto Prime Paulista</div>
-                  <div className="text-[11px] text-slate-400 truncate">
-                    WhatsApp validado · Abordagem IA enviada
+            <div className="space-y-2.5">
+              {[
+                {
+                  step: "01",
+                  icon: Search,
+                  title: "Minere empresas por região",
+                  desc: "Defina nicho, cidade ou rua com raio no mapa e colete contatos qualificados.",
+                  cls: "bg-blue-500/15 text-blue-300 border-blue-400/20",
+                },
+                {
+                  step: "02",
+                  icon: Bot,
+                  title: "Valide e aborde com IA",
+                  desc: "Confirme números com WhatsApp ativo e dispare mensagens sob medida com cadência segura.",
+                  cls: "bg-violet-500/15 text-violet-300 border-violet-400/20",
+                },
+                {
+                  step: "03",
+                  icon: MessageCircle,
+                  title: "Atenda em tempo real",
+                  desc: "Responda mensagens, áudios e arquivos direto no painel com apoio do Copiloto IA.",
+                  cls: "bg-emerald-500/15 text-emerald-300 border-emerald-400/20",
+                },
+                {
+                  step: "04",
+                  icon: Kanban,
+                  title: "Acompanhe no Funil CRM",
+                  desc: "Organize negociações em Kanban, aplique etiquetas e agende lembretes de retorno.",
+                  cls: "bg-amber-500/15 text-amber-300 border-amber-400/20",
+                },
+              ].map((s) => {
+                const Icon = s.icon;
+                return (
+                  <div
+                    key={s.step}
+                    className="flex items-start gap-3 p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06]"
+                  >
+                    <div
+                      className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${s.cls}`}
+                    >
+                      <Icon className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[10px] font-bold text-slate-500">
+                          {s.step}
+                        </span>
+                        <span className="text-xs font-bold text-white truncate">
+                          {s.title}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-400 leading-relaxed mt-0.5">
+                        {s.desc}
+                      </p>
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
-                    Respondeu
-                  </span>
-                  <span className="inline-flex items-center gap-0.5 text-amber-300 font-semibold text-[11px]">
-                    <Star className="w-3 h-3 fill-amber-300" /> 4,9
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.06] text-xs">
-                <div className="min-w-0">
-                  <div className="font-semibold text-white truncate">Construtora Horizonte Sul</div>
-                  <div className="text-[11px] text-slate-400 truncate">
-                    Reunião agendada · Proposta comercial
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="px-2 py-0.5 rounded-md bg-violet-500/20 text-violet-300 text-[10px] font-bold">
-                    Proposta
-                  </span>
-                  <span className="inline-flex items-center gap-0.5 text-amber-300 font-semibold text-[11px]">
-                    <Star className="w-3 h-3 fill-amber-300" /> 4,8
-                  </span>
-                </div>
-              </div>
+                );
+              })}
             </div>
           </div>
         </div>
