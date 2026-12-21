@@ -3,21 +3,68 @@
 import React, { useEffect, useState } from "react";
 import {
   ArrowRight,
-  Bot,
   Check,
   Eye,
   EyeOff,
-  Kanban,
   Loader2,
   Lock,
   MapPin,
-  MessageCircle,
-  Search,
   ShieldCheck,
-  Sparkles,
   User,
 } from "lucide-react";
 import { API_BASE, APP_NAME, setAuthToken } from "@/lib/api";
+
+function GoogleMapsRealIcon({ className = "w-5 h-5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+      <path
+        fill="#48b564"
+        d="M35.76,26.36h0.01c0,0-3.77,5.53-6.94,9.64c-2.74,3.55-3.54,6.59-3.77,8.06C24.97,44.6,24.53,45,24,45s-0.97-0.4-1.06-0.94c-0.23-1.47-1.03-4.51-3.77-8.06c-0.42-0.55-0.85-1.12-1.28-1.7L28.24,22l8.33-9.88C37.49,14.05,38,16.21,38,18.5C38,21.4,37.17,24.09,35.76,26.36z"
+      />
+      <path
+        fill="#fcc60e"
+        d="M28.24,22L17.89,34.3c-2.82-3.78-5.66-7.94-5.66-7.94h0.01c-0.3-0.48-0.57-0.97-0.8-1.48L19.76,15c-0.79,0.95-1.26,2.17-1.26,3.5c0,3.04,2.46,5.5,5.5,5.5C25.71,24,27.24,23.22,28.24,22z"
+      />
+      <path
+        fill="#2c85eb"
+        d="M28.4,4.74l-8.57,10.18L13.27,9.2C15.83,6.02,19.69,4,24,4C25.54,4,27.02,4.26,28.4,4.74z"
+      />
+      <path
+        fill="#ed5748"
+        d="M19.83,14.92L19.76,15l-8.32,9.88C10.52,22.95,10,20.79,10,18.5c0-3.54,1.23-6.79,3.27-9.3L19.83,14.92z"
+      />
+      <path
+        fill="#5695f6"
+        d="M28.24,22c0.79-0.95,1.26-2.17,1.26-3.5c0-3.04-2.46-5.5-5.5-5.5c-1.71,0-3.24,0.78-4.24,2L28.4,4.74c3.59,1.22,6.53,3.91,8.17,7.38L28.24,22z"
+      />
+    </svg>
+  );
+}
+
+function WhatsAppRealIcon({ className = "w-5 h-5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+      <path
+        fill="#25D366"
+        d="M24,4C13,4,4,13,4,24c0,3.6,1,7.1,2.8,10.2L4,44l10.1-2.7c3,1.6,6.4,2.5,9.9,2.5c11,0,20-9,20-20S35,4,24,4z"
+      />
+      <path
+        fill="#FFFFFF"
+        d="M35.2,29.5c-0.6-0.3-3.6-1.8-4.1-2c-0.6-0.2-1-0.3-1.4,0.3c-0.4,0.6-1.6,2-1.9,2.4c-0.4,0.4-0.7,0.5-1.3,0.2c-0.6-0.3-2.5-0.9-4.8-3c-1.8-1.6-3-3.5-3.3-4.1c-0.3-0.6,0-0.9,0.3-1.2c0.3-0.3,0.6-0.7,0.9-1.1c0.3-0.4,0.4-0.6,0.6-1c0.2-0.4,0.1-0.8,0-1.1c-0.1-0.3-1.4-3.3-1.9-4.5c-0.5-1.2-1-1-1.4-1c-0.4,0-0.8,0-1.2,0c-0.4,0-1.1,0.2-1.7,0.8c-0.6,0.6-2.2,2.1-2.2,5.2s2.3,6,2.6,6.4c0.3,0.4,4.4,6.8,10.7,9.5c1.5,0.6,2.7,1,3.6,1.3c1.5,0.5,2.9,0.4,4,0.3c1.2-0.2,3.6-1.5,4.1-2.9c0.5-1.4,0.5-2.6,0.4-2.9C36.2,30,35.8,29.8,35.2,29.5z"
+      />
+    </svg>
+  );
+}
+
+function CrmBoardRealIcon({ className = "w-5 h-5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
+      <rect x="3" y="3" width="5" height="14" rx="1.5" fill="#60a5fa" />
+      <rect x="9.5" y="3" width="5" height="10" rx="1.5" fill="#34d399" />
+      <rect x="16" y="3" width="5" height="18" rx="1.5" fill="#a78bfa" />
+    </svg>
+  );
+}
 
 export default function LoginPage() {
   const [username, setUsername] = useState("");
@@ -66,23 +113,14 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[1.12fr_1fr] bg-[#eef2f8]">
-      {/* PAINEL ESQUERDO: VITRINE MODERNA DA PLATAFORMA */}
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[1.15fr_1fr] bg-[#eef2f8]">
+      {/* PAINEL ESQUERDO: ARTE 3D EXCLUSIVA + ÍCONES OFICIAIS */}
       <aside className="hidden lg:flex relative overflow-hidden flex-col justify-between bg-[#070d1a] text-slate-50 px-12 xl:px-16 py-10">
-        {/* Glow + textura sutil de grade */}
         <div
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              "radial-gradient(circle at 12% 14%, rgba(37,99,235,0.32), transparent 46%), radial-gradient(circle at 86% 84%, rgba(16,185,129,0.20), transparent 44%), radial-gradient(circle at 75% 22%, rgba(139,92,246,0.16), transparent 36%)",
-          }}
-        />
-        <div
-          className="pointer-events-none absolute inset-0 opacity-[0.14]"
-          style={{
-            backgroundImage:
-              "radial-gradient(rgba(148,163,184,0.6) 1px, transparent 1px)",
-            backgroundSize: "24px 24px",
+              "radial-gradient(circle at 12% 14%, rgba(37,99,235,0.28), transparent 46%), radial-gradient(circle at 86% 84%, rgba(16,185,129,0.18), transparent 44%)",
           }}
         />
 
@@ -97,123 +135,82 @@ export default function LoginPage() {
                 {APP_NAME}
               </div>
               <div className="text-[11px] font-medium text-slate-400">
-                Prospecção B2B · WhatsApp · IA · CRM
+                Plataforma Comercial B2B
               </div>
             </div>
           </div>
 
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[11px] font-semibold text-slate-300">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            Plataforma online
+            Sistema online
           </span>
         </div>
 
-        {/* Conteúdo central */}
+        {/* Conteúdo central: Headline limpa + Arte 3D + Ícones reais */}
         <div className="relative z-10 max-w-xl space-y-6 my-6">
           <div className="space-y-3">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/15 border border-blue-400/25 text-blue-300 text-xs font-semibold">
-              <Sparkles className="w-3.5 h-3.5" />
-              Da busca no mapa ao fechamento no CRM
-            </span>
             <h1 className="font-display text-3xl xl:text-[40px] font-extrabold tracking-tight leading-[1.12] text-white">
-              Prospecção comercial inteligente em um só lugar.
+              Encontre clientes reais no mapa e converta no WhatsApp.
             </h1>
             <p className="text-slate-300/90 text-sm xl:text-[15px] leading-relaxed">
-              Minere empresas qualificadas por raio no mapa, aborde no WhatsApp com
-              mensagens sob medida pela IA e gerencie cada negociação no Funil CRM.
+              Mapeie empresas por região, valide contatos ativos e conduza cada
+              negociação do primeiro contato até o fechamento no Funil CRM.
             </p>
           </div>
 
-          {/* 3 pilares rápidos */}
-          <div className="grid grid-cols-3 gap-2.5">
-            {[
-              { icon: MapPin, label: "Busca por Raio", sub: "Leads qualificados", cls: "text-blue-400" },
-              { icon: MessageCircle, label: "WhatsApp + IA", sub: "Abordagem sob medida", cls: "text-emerald-400" },
-              { icon: Kanban, label: "Funil CRM", sub: "Kanban & Agenda", cls: "text-violet-400" },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.label}
-                  className="rounded-xl bg-white/[0.04] border border-white/[0.08] p-3 space-y-1 backdrop-blur-sm"
-                >
-                  <Icon className={`w-4 h-4 ${item.cls}`} />
-                  <div className="text-xs font-bold text-white leading-tight">{item.label}</div>
-                  <div className="text-[11px] text-slate-400 leading-tight">{item.sub}</div>
-                </div>
-              );
-            })}
+          {/* Ilustração 3D exclusiva */}
+          <div className="relative rounded-2xl overflow-hidden border border-white/10 shadow-[0_24px_70px_rgba(0,0,0,0.55)] bg-[#070d1a]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/login-hero.jpg"
+              alt="Mapeamento comercial e prospecção B2B"
+              className="w-full h-auto object-cover block"
+            />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070d1a]/75 via-transparent to-transparent" />
           </div>
 
-          {/* Fluxo da plataforma em 4 etapas limpas (sem dados fictícios) */}
-          <div className="rounded-2xl bg-slate-900/70 border border-white/10 p-5 backdrop-blur-md shadow-2xl space-y-3.5">
-            <div className="flex items-center justify-between text-xs border-b border-white/[0.08] pb-3">
-              <span className="font-bold text-slate-200 tracking-wide">
-                Fluxo completo de prospecção
-              </span>
-              <span className="text-[11px] font-medium text-blue-300/90">
-                4 etapas integradas
-              </span>
+          {/* 3 módulos com ícones oficiais reais */}
+          <div className="grid grid-cols-3 gap-3">
+            <div className="flex items-center gap-2.5 px-3.5 py-3 rounded-xl bg-white/[0.04] border border-white/[0.08] backdrop-blur-sm">
+              <div className="w-9 h-9 rounded-lg bg-white flex items-center justify-center shrink-0 shadow-xs">
+                <GoogleMapsRealIcon className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-white leading-tight truncate">
+                  Google Maps
+                </div>
+                <div className="text-[11px] text-slate-400 leading-tight truncate">
+                  Busca por raio
+                </div>
+              </div>
             </div>
 
-            <div className="space-y-2.5">
-              {[
-                {
-                  step: "01",
-                  icon: Search,
-                  title: "Minere empresas por região",
-                  desc: "Defina nicho, cidade ou rua com raio no mapa e colete contatos qualificados.",
-                  cls: "bg-blue-500/15 text-blue-300 border-blue-400/20",
-                },
-                {
-                  step: "02",
-                  icon: Bot,
-                  title: "Valide e aborde com IA",
-                  desc: "Confirme números com WhatsApp ativo e dispare mensagens sob medida com cadência segura.",
-                  cls: "bg-violet-500/15 text-violet-300 border-violet-400/20",
-                },
-                {
-                  step: "03",
-                  icon: MessageCircle,
-                  title: "Atenda em tempo real",
-                  desc: "Responda mensagens, áudios e arquivos direto no painel com apoio do Copiloto IA.",
-                  cls: "bg-emerald-500/15 text-emerald-300 border-emerald-400/20",
-                },
-                {
-                  step: "04",
-                  icon: Kanban,
-                  title: "Acompanhe no Funil CRM",
-                  desc: "Organize negociações em Kanban, aplique etiquetas e agende lembretes de retorno.",
-                  cls: "bg-amber-500/15 text-amber-300 border-amber-400/20",
-                },
-              ].map((s) => {
-                const Icon = s.icon;
-                return (
-                  <div
-                    key={s.step}
-                    className="flex items-start gap-3 p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06]"
-                  >
-                    <div
-                      className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${s.cls}`}
-                    >
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-[10px] font-bold text-slate-500">
-                          {s.step}
-                        </span>
-                        <span className="text-xs font-bold text-white truncate">
-                          {s.title}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-400 leading-relaxed mt-0.5">
-                        {s.desc}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="flex items-center gap-2.5 px-3.5 py-3 rounded-xl bg-white/[0.04] border border-white/[0.08] backdrop-blur-sm">
+              <div className="w-9 h-9 rounded-lg bg-[#25D366]/15 border border-[#25D366]/30 flex items-center justify-center shrink-0">
+                <WhatsAppRealIcon className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-white leading-tight truncate">
+                  WhatsApp
+                </div>
+                <div className="text-[11px] text-slate-400 leading-tight truncate">
+                  Chat em tempo real
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 px-3.5 py-3 rounded-xl bg-white/[0.04] border border-white/[0.08] backdrop-blur-sm">
+              <div className="w-9 h-9 rounded-lg bg-white/[0.08] border border-white/10 flex items-center justify-center shrink-0">
+                <CrmBoardRealIcon className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-white leading-tight truncate">
+                  Funil CRM
+                </div>
+                <div className="text-[11px] text-slate-400 leading-tight truncate">
+                  Kanban &amp; Agenda
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -240,7 +237,7 @@ export default function LoginPage() {
               <div className="font-display font-extrabold text-lg text-slate-900 leading-tight">
                 {APP_NAME}
               </div>
-              <div className="text-[11px] text-slate-500">Prospecção B2B</div>
+              <div className="text-[11px] text-slate-500">Plataforma Comercial B2B</div>
             </div>
           </div>
 

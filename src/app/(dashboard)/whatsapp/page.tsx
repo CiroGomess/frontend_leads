@@ -509,8 +509,11 @@ function WhatsAppInner() {
   function toggleOne(idx: number) {
     setSelectedIdx((prev) => {
       const next = new Set(prev);
-      if (next.has(idx)) next.delete(idx);
-      else next.add(idx);
+      if (next.has(idx)) {
+        next.delete(idx);
+      } else if (next.size < remainingToday) {
+        next.add(idx);
+      }
       return next;
     });
   }
@@ -711,12 +714,14 @@ function WhatsAppInner() {
     setDispatching(false);
   }
 
+  const DAILY_LIMIT = 15;
   const sentTodayCount = useMemo(() => {
     const today = new Date().toISOString().slice(0, 10);
     return Object.values(sentHistory).filter((rec) =>
       String(rec.sent_at || "").startsWith(today)
     ).length;
   }, [sentHistory]);
+  const remainingToday = Math.max(0, DAILY_LIMIT - sentTodayCount);
 
   const activeLead = useMemo(() => {
     if (focusedIdx !== null) {
@@ -1077,35 +1082,40 @@ function WhatsAppInner() {
                   Exibindo <strong className="text-slate-800">{phoneLeads.length}</strong> empresa{phoneLeads.length === 1 ? "" : "s"}
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
-                  {visibleWaOkPending.length > 0 && (
+                  {visibleWaOkPending.length > 0 && remainingToday > 0 && (
                     <>
                       <button
                         type="button"
                         onClick={() =>
-                          setSelectedIdx(new Set(visibleWaOkPending.map((x) => x.idx)))
+                          setSelectedIdx(
+                            new Set(
+                              visibleWaOkPending.slice(0, remainingToday).map((x) => x.idx)
+                            )
+                          )
                         }
                         className="font-bold text-emerald-700 hover:text-emerald-800 hover:underline"
                       >
-                        Selecionar só WA OK ({visibleWaOkPending.length})
+                        Selecionar só WA OK ({Math.min(visibleWaOkPending.length, remainingToday)})
                       </button>
                       <span className="text-slate-300">·</span>
                     </>
                   )}
                   <button
                     type="button"
-                    disabled={pendingCount === 0}
+                    disabled={pendingCount === 0 || remainingToday === 0}
                     onClick={() =>
                       setSelectedIdx(
                         new Set(
                           phoneLeads
                             .filter((x) => !x.sentInfo && waCheckMap[x.digits] !== false)
+                            .slice(0, remainingToday)
                             .map((x) => x.idx)
                         )
                       )
                     }
                     className="font-semibold text-blue-600 hover:text-blue-700 hover:underline disabled:opacity-40"
                   >
-                    Selecionar pendentes visíveis
+                    Selecionar até {remainingToday} hoje
                   </button>
                   {selectedIdx.size > 0 && (
                     <>
@@ -1604,31 +1614,31 @@ function WhatsAppInner() {
                   </div>
                 </div>
 
-                {/* Termômetro diário de proteção */}
+                {/* Termômetro diário de proteção (Trava fixa de 15/dia) */}
                 <div className="rounded-lg bg-white border border-slate-200/80 px-3 py-2 space-y-1.5">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="font-semibold text-slate-600">
-                      Novos contatos disparados hoje
+                      Limite diário de segurança (máx. 15/dia)
                     </span>
                     <span
                       className={`font-mono font-bold ${
-                        sentTodayCount > 15
+                        sentTodayCount >= DAILY_LIMIT
                           ? "text-red-600"
-                          : sentTodayCount > 10
+                          : sentTodayCount >= 10
                           ? "text-amber-600"
                           : "text-emerald-700"
                       }`}
                     >
-                      {sentTodayCount} / 15 recomendados
+                      {sentTodayCount} / {DAILY_LIMIT} hoje · restam {remainingToday}
                     </span>
                   </div>
                   <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
                     <div
-                      style={{ width: `${Math.min(100, Math.round((sentTodayCount / 15) * 100))}%` }}
+                      style={{ width: `${Math.min(100, Math.round((sentTodayCount / DAILY_LIMIT) * 100))}%` }}
                       className={`h-full rounded-full transition-all ${
-                        sentTodayCount > 15
+                        sentTodayCount >= DAILY_LIMIT
                           ? "bg-red-500"
-                          : sentTodayCount > 10
+                          : sentTodayCount >= 10
                           ? "bg-amber-500"
                           : "bg-emerald-500"
                       }`}
@@ -1636,15 +1646,15 @@ function WhatsAppInner() {
                   </div>
                 </div>
 
-                <p className="text-[11px] text-slate-600 leading-relaxed">
-                  Para proteger seu WhatsApp contra restrições, os envios simulam digitação humana e respeitam intervalos e pausas automáticas. Recomendado enviar para{" "}
-                  <strong className="text-slate-800">10 a 15 novos contatos por dia</strong>.
-                </p>
-
-                {selectedIdx.size > 15 && (
-                  <div className="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed">
-                    <strong>Dica de segurança:</strong> você selecionou <strong>{selectedIdx.size}</strong> empresas. Para proteger a conta, prefira enviar de <strong>10 a 15 novos contatos por dia</strong>.
+                {remainingToday === 0 ? (
+                  <div className="px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-[11px] text-red-700 font-medium leading-relaxed">
+                    Limite diário de segurança atingido (<strong>15/15 novos contatos hoje</strong>). Novos disparos serão liberados automaticamente amanhã; você pode continuar respondendo clientes normalmente em <strong>Conversas</strong>.
                   </div>
+                ) : (
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    Para proteger seu WhatsApp contra restrições, cada conta tem trava automática de até{" "}
+                    <strong className="text-slate-800">15 novos contatos por dia</strong>, com simulação de digitação humana e pausas entre lotes.
+                  </p>
                 )}
 
                 {/* Resumo da cadência para a seleção atual */}
