@@ -145,11 +145,11 @@ function WhatsAppInner() {
   const [bgCampaigns, setBgCampaigns] = useState<BgCampaign[]>([]);
   const [template, setTemplate] = useState(DEFAULT_TEMPLATE);
   const templateRef = useRef<HTMLTextAreaElement | null>(null);
-  const [minDelaySec, setMinDelaySec] = useState(2);
-  const [maxDelaySec, setMaxDelaySec] = useState(5);
+  const [minDelaySec, setMinDelaySec] = useState(45);
+  const [maxDelaySec, setMaxDelaySec] = useState(90);
   const [useBatches, setUseBatches] = useState(true);
-  const [batchSize, setBatchSize] = useState(10);
-  const [batchPauseMin, setBatchPauseMin] = useState(5);
+  const [batchSize, setBatchSize] = useState(5);
+  const [batchPauseMin, setBatchPauseMin] = useState(15);
 
   // Execução do disparo
   const [dispatching, setDispatching] = useState(false);
@@ -176,11 +176,19 @@ function WhatsAppInner() {
       if (saved.template) setTemplate(saved.template);
       if (saved.offer) setOffer(saved.offer);
       if (saved.tone) setTone(saved.tone);
-      if (typeof saved.minDelaySec === "number") setMinDelaySec(saved.minDelaySec);
-      if (typeof saved.maxDelaySec === "number") setMaxDelaySec(saved.maxDelaySec);
+      if (typeof saved.minDelaySec === "number" && saved.minDelaySec >= 15) {
+        setMinDelaySec(saved.minDelaySec);
+      }
+      if (typeof saved.maxDelaySec === "number" && saved.maxDelaySec >= 25) {
+        setMaxDelaySec(saved.maxDelaySec);
+      }
       if (typeof saved.useBatches === "boolean") setUseBatches(saved.useBatches);
-      if (typeof saved.batchSize === "number") setBatchSize(saved.batchSize);
-      if (typeof saved.batchPauseMin === "number") setBatchPauseMin(saved.batchPauseMin);
+      if (typeof saved.batchSize === "number" && saved.batchSize <= 15) {
+        setBatchSize(saved.batchSize);
+      }
+      if (typeof saved.batchPauseMin === "number" && saved.batchPauseMin >= 5) {
+        setBatchPauseMin(saved.batchPauseMin);
+      }
     } catch {}
   }, []);
 
@@ -530,10 +538,10 @@ function WhatsAppInner() {
     const targets = allPhoneLeads.filter((x) => selectedIdx.has(x.idx) && !x.sentInfo);
     if (!targets.length || !template.trim()) return;
 
-    const safeMin = Math.max(1, Number(minDelaySec) || 2);
-    const safeMax = Math.max(safeMin, Number(maxDelaySec) || safeMin);
-    const safeBatch = Math.max(1, Number(batchSize) || 10);
-    const safePauseMin = Math.max(0, Number(batchPauseMin) || 0);
+    const safeMin = Math.max(15, Number(minDelaySec) || 45);
+    const safeMax = Math.max(safeMin + 10, Number(maxDelaySec) || 90);
+    const safeBatch = Math.min(15, Math.max(1, Number(batchSize) || 5));
+    const safePauseMin = Math.max(5, Number(batchPauseMin) || 15);
     const totalBatches = useBatches && targets.length > safeBatch ? Math.ceil(targets.length / safeBatch) : 1;
 
     saveEvoCfg({
@@ -1488,37 +1496,54 @@ function WhatsAppInner() {
                 </label>
               </div>
 
-              {/* Painel de Cadência Anti-Ban */}
+              {/* Painel de Cadência Anti-Ban (Proteção reforçada contra restrição do WhatsApp) */}
               <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                    <Clock className="w-3.5 h-3.5 text-blue-600" />
-                    Cadência anti-ban (evita parecer robô)
+                    <Clock className="w-3.5 h-3.5 text-emerald-600" />
+                    Cadência anti-ban (proteção de conta)
                   </span>
                   <div className="flex flex-wrap gap-1">
                     {[
-                      { lbl: "2–5s · Lote 10", min: 2, max: 5, bs: 10, pm: 5 },
-                      { lbl: "5–12s · Lote 15", min: 5, max: 12, bs: 15, pm: 5 },
-                      { lbl: "10–20s · Lote 10", min: 10, max: 20, bs: 10, pm: 10 },
-                    ].map((p) => (
-                      <button
-                        key={p.lbl}
-                        type="button"
-                        disabled={dispatching}
-                        onClick={() => {
-                          setMinDelaySec(p.min);
-                          setMaxDelaySec(p.max);
-                          setUseBatches(true);
-                          setBatchSize(p.bs);
-                          setBatchPauseMin(p.pm);
-                        }}
-                        className="h-6 px-2 rounded-md bg-white border border-slate-200 hover:border-blue-300 hover:text-blue-700 text-[10px] font-semibold text-slate-600 transition"
-                      >
-                        {p.lbl}
-                      </button>
-                    ))}
+                      { lbl: "Ultra Seguro · 45–90s · Lote 5", min: 45, max: 90, bs: 5, pm: 15 },
+                      { lbl: "Seguro · 30–60s · Lote 8", min: 30, max: 60, bs: 8, pm: 12 },
+                      { lbl: "Moderado · 20–40s · Lote 10", min: 20, max: 40, bs: 10, pm: 10 },
+                    ].map((p) => {
+                      const isCur =
+                        minDelaySec === p.min && maxDelaySec === p.max && batchSize === p.bs;
+                      return (
+                        <button
+                          key={p.lbl}
+                          type="button"
+                          disabled={dispatching}
+                          onClick={() => {
+                            setMinDelaySec(p.min);
+                            setMaxDelaySec(p.max);
+                            setUseBatches(true);
+                            setBatchSize(p.bs);
+                            setBatchPauseMin(p.pm);
+                          }}
+                          className={`h-6 px-2 rounded-md border text-[10px] font-semibold transition ${
+                            isCur
+                              ? "bg-emerald-600 border-emerald-600 text-white"
+                              : "bg-white border-slate-200 hover:border-emerald-300 hover:text-emerald-700 text-slate-600"
+                          }`}
+                        >
+                          {p.lbl}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
+
+                {(minDelaySec < 30 || selectedIdx.size > 20) && (
+                  <div className="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed">
+                    <strong>Proteção de conta:</strong> para evitar nova restrição no WhatsApp, prefira o modo{" "}
+                    <strong>Ultra Seguro (45–90s · lote de 5 · pausa de 15 min)</strong>, dispare no máximo{" "}
+                    <strong>15 a 20 empresas novas por dia</strong> na primeira semana e mantenha a{" "}
+                    <strong>IA ativada</strong> para cada mensagem sair única.
+                  </div>
+                )}
 
                 {/* Intervalo aleatório entre envios */}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
