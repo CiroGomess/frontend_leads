@@ -49,6 +49,13 @@ interface AiUserUsage {
   last_used_at: string;
 }
 
+interface ModelPriceInfo {
+  prompt_per_m: number;
+  completion_per_m: number;
+  context_length: number;
+  is_free: boolean;
+}
+
 interface AiDashboardData {
   configured: boolean;
   active_model: string;
@@ -63,6 +70,7 @@ interface AiDashboardData {
     };
     by_user: AiUserUsage[];
   };
+  model_prices?: Record<string, ModelPriceInfo>;
 }
 
 interface ModelOption {
@@ -251,6 +259,19 @@ function ProviderLogo({ modelId }: { modelId: string }) {
 function fmtUsd(v: number | null | undefined): string {
   if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
   return `$${Number(v).toFixed(4)}`;
+}
+
+function fmtPerM(v: number): string {
+  if (v <= 0) return "$0";
+  if (v < 0.01) return `$${v.toFixed(4)}`;
+  if (v < 1) return `$${v.toFixed(3)}`;
+  return `$${v.toFixed(2)}`;
+}
+
+function fmtCtx(n: number): string {
+  if (!n) return "";
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(".0", "")}M ctx`;
+  return `${Math.round(n / 1000)}k ctx`;
 }
 
 function fmtNum(v: number | null | undefined): string {
@@ -582,6 +603,8 @@ export default function ConfiguracoesPage() {
               {visibleModels.map((m) => {
                 const isSelected = selectedModel === m.id;
                 const isActiveServer = aiDash?.active_model === m.id;
+                const livePrice = aiDash?.model_prices?.[m.id];
+                const isFreeEffective = livePrice ? livePrice.is_free : m.tier === "free";
                 return (
                   <button
                     key={m.id}
@@ -590,41 +613,70 @@ export default function ConfiguracoesPage() {
                       setSelectedModel(m.id);
                       setCustomModel("");
                     }}
-                    className={`text-left p-3.5 rounded-xl border transition space-y-1.5 ${
+                    className={`text-left p-3.5 rounded-xl border transition space-y-2 flex flex-col justify-between ${
                       isSelected
                         ? "bg-violet-50/70 border-violet-500 ring-2 ring-violet-500/20"
                         : "bg-slate-50/60 border-slate-200/80 hover:bg-slate-50"
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        <ProviderLogo modelId={m.id} />
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                            <span className="truncate">{m.name}</span>
-                            {isActiveServer && (
-                              <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[9px] font-bold shrink-0">
-                                EM USO
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-[10px] font-mono text-slate-400 truncate mt-0.5">
-                            {m.id}
+                    <div className="space-y-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <ProviderLogo modelId={m.id} />
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                              <span className="truncate">{m.name}</span>
+                              {isActiveServer && (
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[9px] font-bold shrink-0">
+                                  EM USO
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[10px] font-mono text-slate-400 truncate mt-0.5">
+                              {m.id}
+                            </div>
                           </div>
                         </div>
+                        <span
+                          className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold shrink-0 ${
+                            isFreeEffective
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                              : "bg-blue-50 text-blue-700 border border-blue-200"
+                          }`}
+                        >
+                          {isFreeEffective ? "Grátis" : "Pago"}
+                        </span>
                       </div>
-                      <span
-                        className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold shrink-0 ${
-                          m.tier === "free"
-                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                            : "bg-blue-50 text-blue-700 border border-blue-200"
-                        }`}
-                      >
-                        {m.tier === "free" ? "Grátis" : "Pago"}
-                      </span>
+                      <div className="text-[10px] font-semibold text-violet-700">{m.tag}</div>
+                      <p className="text-[11px] text-slate-500 leading-relaxed">{m.desc}</p>
                     </div>
-                    <div className="text-[10px] font-semibold text-violet-700">{m.tag}</div>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">{m.desc}</p>
+
+                    {/* Preço real puxado automaticamente da OpenRouter (/api/v1/models) */}
+                    <div className="pt-2 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-mono">
+                      {livePrice ? (
+                        livePrice.is_free ? (
+                          <span className="text-emerald-600 font-bold">
+                            $0,00 / 1M tokens (Grátis)
+                          </span>
+                        ) : (
+                          <span className="text-slate-700 font-semibold">
+                            In: <strong className="text-slate-900">{fmtPerM(livePrice.prompt_per_m)}</strong>
+                            {" · "}
+                            Out: <strong className="text-slate-900">{fmtPerM(livePrice.completion_per_m)}</strong>
+                            <span className="text-slate-400"> /1M</span>
+                          </span>
+                        )
+                      ) : (
+                        <span className="text-slate-400">
+                          {loadingAi ? "Consultando preço…" : "Preço sob consulta na OpenRouter"}
+                        </span>
+                      )}
+                      {livePrice && livePrice.context_length > 0 && (
+                        <span className="text-slate-400 shrink-0">
+                          {fmtCtx(livePrice.context_length)}
+                        </span>
+                      )}
+                    </div>
                   </button>
                 );
               })}
