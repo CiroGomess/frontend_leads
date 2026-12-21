@@ -705,7 +705,7 @@ export default function AgenteIaPage() {
                 onChange={(e) => setCompanyName(e.target.value)}
                 placeholder={
                   senderType === "freelancer"
-                    ? "Ex.: Ciro Gomes, Dr. Marcos, Ana Paula…"
+                    ? "Ex.: Lucas Andrade, Dr. Marcos, Ana Paula…"
                     : "Ex.: Construtora Silva, Agência Prime…"
                 }
                 className="w-full h-10 px-3.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-violet-600 text-xs text-slate-900 outline-none transition"
