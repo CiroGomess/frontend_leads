@@ -42,12 +42,12 @@ interface CrmDeal {
 }
 
 const STAGES: { key: CrmStage; label: string; dot: string; hdrCls: string }[] = [
-  { key: "novo", label: "Novo Lead", dot: "bg-slate-400", hdrCls: "bg-slate-100 text-slate-700" },
   { key: "abordado", label: "Abordado", dot: "bg-blue-500", hdrCls: "bg-blue-50 text-blue-700" },
   { key: "respondeu", label: "Respondeu", dot: "bg-emerald-500", hdrCls: "bg-emerald-50 text-emerald-700" },
   { key: "reuniao", label: "Reunião", dot: "bg-violet-500", hdrCls: "bg-violet-50 text-violet-700" },
   { key: "proposta", label: "Proposta", dot: "bg-amber-500", hdrCls: "bg-amber-50 text-amber-800" },
   { key: "fechado", label: "Fechado", dot: "bg-emerald-600", hdrCls: "bg-emerald-100 text-emerald-800" },
+  { key: "novo", label: "Novo Lead", dot: "bg-slate-400", hdrCls: "bg-slate-100 text-slate-700" },
   { key: "perdido", label: "Perdido", dot: "bg-red-500", hdrCls: "bg-red-50 text-red-700" },
 ];
 
@@ -283,7 +283,7 @@ export default function CrmPage() {
         </div>
       </section>
 
-      {/* Board Kanban horizontal */}
+      {/* Board Kanban responsivo (SEM scroll horizontal) */}
       {deals.length === 0 && !loading ? (
         <div className="rounded-2xl bg-white border border-dashed border-slate-300 p-12 text-center space-y-3">
           <h3 className="font-display text-base font-bold text-slate-900">
@@ -300,122 +300,120 @@ export default function CrmPage() {
           </Link>
         </div>
       ) : (
-        <div className="overflow-x-auto pb-3">
-          <div className="grid grid-flow-col auto-cols-[285px] gap-4 items-start">
-            {STAGES.map((st) => {
-              const items = filtered.filter((d) => d.stage === st.key);
-              const colValue = items.reduce((a, b) => a + (Number(b.deal_value) || 0), 0);
-              return (
-                <div
-                  key={st.key}
-                  className="rounded-2xl bg-slate-100/75 border border-slate-200/80 p-3 space-y-2.5 min-h-[420px]"
-                >
-                  <div className="flex items-center justify-between gap-2 px-1">
-                    <div className="flex items-center gap-2">
-                      <span className={`w-2 h-2 rounded-full ${st.dot}`} />
-                      <span className="font-display text-xs font-bold text-slate-800">
-                        {st.label}
-                      </span>
-                      <span className="px-1.5 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-bold text-slate-600">
-                        {items.length}
-                      </span>
-                    </div>
-                    {colValue > 0 && (
-                      <span className="font-mono text-[11px] font-semibold text-slate-500">
-                        {fmtBRL(colValue)}
-                      </span>
-                    )}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
+          {STAGES.map((st) => {
+            const items = filtered.filter((d) => d.stage === st.key);
+            const colValue = items.reduce((a, b) => a + (Number(b.deal_value) || 0), 0);
+            return (
+              <div
+                key={st.key}
+                className="rounded-2xl bg-slate-100/75 border border-slate-200/80 p-3 space-y-2.5 min-h-[220px] min-w-0"
+              >
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${st.dot}`} />
+                    <span className="font-display text-xs font-bold text-slate-800 truncate">
+                      {st.label}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-bold text-slate-600 shrink-0">
+                      {items.length}
+                    </span>
                   </div>
-
-                  <div className="space-y-2.5">
-                    {items.map((deal) => (
-                      <div
-                        key={deal.phone_digits}
-                        className="rounded-xl bg-white border border-slate-200/90 p-3.5 shadow-xs space-y-2.5 hover:border-blue-300 transition"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="text-xs font-bold text-slate-900 truncate">
-                              {deal.company_name || deal.phone_display}
-                            </div>
-                            <div className="flex items-center gap-1 text-[11px] font-mono text-slate-500 mt-0.5">
-                              <Phone className="w-3 h-3 text-emerald-600" />
-                              {deal.phone_display}
-                            </div>
-                          </div>
-                          {deal.needs_followup && (
-                            <span
-                              title={`Sem resposta há ${Math.round(deal.hours_since_contact)}h`}
-                              className="shrink-0 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold"
-                            >
-                              +24h
-                            </span>
-                          )}
-                        </div>
-
-                        {deal.deal_value > 0 && (
-                          <div className="text-xs font-bold text-emerald-700 font-mono">
-                            {fmtBRL(deal.deal_value)}
-                          </div>
-                        )}
-
-                        {deal.notes && (
-                          <p className="text-[11px] text-slate-500 line-clamp-2 bg-slate-50 rounded-lg px-2 py-1.5">
-                            {deal.notes}
-                          </p>
-                        )}
-
-                        <div className="pt-1 flex items-center justify-between gap-1.5 border-t border-slate-100">
-                          <select
-                            value={deal.stage}
-                            onChange={(e) => moveStage(deal, e.target.value as CrmStage)}
-                            className="h-7 px-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700 outline-none flex-1 min-w-0"
-                          >
-                            {STAGES.map((opt) => (
-                              <option key={opt.key} value={opt.key}>
-                                {opt.label}
-                              </option>
-                            ))}
-                          </select>
-
-                          <Link
-                            href={`/conversas?phone=${encodeURIComponent(deal.phone_digits)}`}
-                            title="Abrir conversa no WhatsApp"
-                            className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 shrink-0"
-                          >
-                            <MessageCircle className="w-3.5 h-3.5" />
-                          </Link>
-
-                          <button
-                            type="button"
-                            onClick={() => openEdit(deal)}
-                            title="Editar valor e notas"
-                            className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-600 shrink-0"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTarget(deal)}
-                            title="Remover do funil"
-                            className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-400 shrink-0"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                    {items.length === 0 && (
-                      <div className="py-6 text-center text-[11px] text-slate-400">
-                        Vazio
-                      </div>
-                    )}
-                  </div>
+                  {colValue > 0 && (
+                    <span className="font-mono text-[11px] font-semibold text-slate-500 shrink-0">
+                      {fmtBRL(colValue)}
+                    </span>
+                  )}
                 </div>
-              );
-            })}
-          </div>
+
+                <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-0.5">
+                  {items.map((deal) => (
+                    <div
+                      key={deal.phone_digits}
+                      className="rounded-xl bg-white border border-slate-200/90 p-3.5 shadow-xs space-y-2.5 hover:border-blue-300 transition"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 truncate">
+                            {deal.company_name || deal.phone_display}
+                          </div>
+                          <div className="flex items-center gap-1 text-[11px] font-mono text-slate-500 mt-0.5">
+                            <Phone className="w-3 h-3 text-emerald-600 shrink-0" />
+                            <span className="truncate">{deal.phone_display}</span>
+                          </div>
+                        </div>
+                        {deal.needs_followup && (
+                          <span
+                            title={`Sem resposta há ${Math.round(deal.hours_since_contact)}h`}
+                            className="shrink-0 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold"
+                          >
+                            +24h
+                          </span>
+                        )}
+                      </div>
+
+                      {deal.deal_value > 0 && (
+                        <div className="text-xs font-bold text-emerald-700 font-mono">
+                          {fmtBRL(deal.deal_value)}
+                        </div>
+                      )}
+
+                      {deal.notes && (
+                        <p className="text-[11px] text-slate-500 line-clamp-2 bg-slate-50 rounded-lg px-2 py-1.5">
+                          {deal.notes}
+                        </p>
+                      )}
+
+                      <div className="pt-1 flex items-center justify-between gap-1.5 border-t border-slate-100">
+                        <select
+                          value={deal.stage}
+                          onChange={(e) => moveStage(deal, e.target.value as CrmStage)}
+                          className="h-7 px-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700 outline-none flex-1 min-w-0"
+                        >
+                          {STAGES.map((opt) => (
+                            <option key={opt.key} value={opt.key}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+
+                        <Link
+                          href={`/conversas?phone=${encodeURIComponent(deal.phone_digits)}`}
+                          title="Abrir conversa no WhatsApp"
+                          className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 shrink-0"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                        </Link>
+
+                        <button
+                          type="button"
+                          onClick={() => openEdit(deal)}
+                          title="Editar valor e notas"
+                          className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-600 shrink-0"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(deal)}
+                          title="Remover do funil"
+                          className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-400 shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {items.length === 0 && (
+                    <div className="py-6 text-center text-[11px] text-slate-400">
+                      Nenhum lead nesta etapa
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 

@@ -331,7 +331,7 @@ function WhatsAppInner() {
         );
       }
     } catch (e) {
-      setConnMsg(e instanceof Error ? e.message : "Erro ao validar números na Evolution API.");
+      setConnMsg(e instanceof Error ? e.message : "Erro ao validar números no WhatsApp.");
     } finally {
       setCheckingWa(false);
     }
@@ -952,7 +952,7 @@ function WhatsAppInner() {
                   type="button"
                   disabled={checkingWa || rows.length === 0}
                   onClick={handleValidateWhatsApp}
-                  title="Verifica na Evolution API quais números têm WhatsApp ativo (elimina telefones fixos)"
+                  title="Verifica quais números têm WhatsApp ativo (elimina telefones fixos)"
                   className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition disabled:opacity-50"
                 >
                   {checkingWa ? (
@@ -1773,7 +1773,7 @@ function WhatsAppInner() {
       <ConfirmModal
         open={confirmDisconnectOpen}
         title="Desconectar WhatsApp?"
-        description="Sua instância será desconectada da Evolution API. Para enviar novas mensagens depois, basta gerar um novo QR Code."
+        description="Seu número será desconectado do WhatsApp. Para enviar novas mensagens depois, basta gerar um novo QR Code."
         confirmLabel="Sim, desconectar"
         cancelLabel="Manter conectado"
         tone="warning"
@@ -1819,7 +1819,7 @@ function WhatsAppInner() {
                 {errorModal.detail}
               </div>
               <p className="text-[11px] text-slate-500 leading-relaxed">
-                Dica: telefones fixos (ex.: começando com 3 ou 4) frequentemente não possuem conta ativa no WhatsApp e são recusados automaticamente pela Evolution API.
+                Dica: telefones fixos (ex.: começando com 3 ou 4) frequentemente não possuem conta ativa no WhatsApp e não conseguem receber mensagens.
               </p>
             </div>
 

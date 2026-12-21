@@ -14,9 +14,11 @@ import {
   Menu,
   MessageCircle,
   MessagesSquare,
+  Moon,
   Plus,
   Search,
   Settings,
+  Sun,
   Users,
   X,
 } from "lucide-react";
@@ -41,7 +43,7 @@ const PAGE_HEADERS: Record<string, { title: string; sub: string }> = {
     sub: "Raio-X visual de telefone, e-mail, site, notas e redes sociais das empresas.",
   },
   "/whatsapp": {
-    title: "WhatsApp (Evolution API)",
+    title: "WhatsApp",
     sub: "Conecte seu WhatsApp via QR Code, analise empresas com IA e envie abordagens personalizadas.",
   },
   "/conversas": {
@@ -85,8 +87,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, loading, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const prevUnread = useRef<number | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("ml-theme");
+      const isDark = saved === "dark";
+      setDarkMode(isDark);
+      document.documentElement.classList.toggle("dark", isDark);
+    } catch {}
+  }, []);
+
+  function toggleTheme() {
+    setDarkMode((prev) => {
+      const next = !prev;
+      document.documentElement.classList.toggle("dark", next);
+      try {
+        localStorage.setItem("ml-theme", next ? "dark" : "light");
+      } catch {}
+      return next;
+    });
+  }
 
   useEffect(() => {
     if (!user) return;
@@ -138,7 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/buscar", label: "Buscar Empresas", icon: Search },
     { href: "/mapa", label: "Mapa de Empresas", icon: Map },
     { href: "/analises", label: "Análises", icon: BarChart3 },
-    { href: "/whatsapp", label: "WhatsApp (Evo API)", icon: MessageCircle },
+    { href: "/whatsapp", label: "WhatsApp", icon: MessageCircle },
     { href: "/conversas", label: "Conversas", icon: MessagesSquare, badge: unreadCount },
     { href: "/crm", label: "Funil CRM", icon: Kanban },
   ];
@@ -325,15 +348,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            {pathname !== "/buscar" && (
-              <Link
-                href="/buscar"
-                className="shrink-0 inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold shadow-md shadow-blue-600/25 ring-1 ring-white/10 transition"
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                title={darkMode ? "Mudar para tema claro" : "Mudar para tema escuro"}
+                aria-label={darkMode ? "Mudar para tema claro" : "Mudar para tema escuro"}
+                className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-white/10 bg-white/5 hover:bg-white/15 text-slate-200 transition"
               >
-                <Plus className="w-4 h-4" />
-                Nova busca
-              </Link>
-            )}
+                {darkMode ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4" />}
+              </button>
+
+              {pathname !== "/buscar" && (
+                <Link
+                  href="/buscar"
+                  className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold shadow-md shadow-blue-600/25 ring-1 ring-white/10 transition"
+                >
+                  <Plus className="w-4 h-4" />
+                  Nova busca
+                </Link>
+              )}
+            </div>
           </div>
         </header>
 

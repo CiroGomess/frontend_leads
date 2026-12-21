@@ -8,11 +8,182 @@
   html {
     color-scheme: light;
   }
+  html.dark {
+    color-scheme: dark;
+  }
   body {
-    @apply bg-[#f5f7fb] text-slate-900 antialiased;
+    @apply bg-[#f5f7fb] text-slate-900 antialiased transition-colors duration-200;
+  }
+  html.dark body {
+    background-color: #090e1a;
+    color: #f1f5f9;
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+   TEMA DARK GLOBAL (ativado via classe html.dark pelo botão no cabeçalho)
+   ============================================================================ */
+html.dark .bg-\[\#f4f6fb\],
+html.dark .bg-\[\#f5f7fb\],
+html.dark .bg-\[\#f0f4f8\] {
+  background-color: #090e1a !important;
+}
+
+html.dark main .bg-white,
+html.dark .fixed .bg-white {
+  background-color: #111827 !important;
+}
+
+html.dark main .bg-slate-50,
+html.dark main .bg-slate-50\/70,
+html.dark main .bg-slate-50\/60,
+html.dark main .bg-slate-50\/50,
+html.dark main .bg-slate-50\/40,
+html.dark main .bg-slate-50\/80,
+html.dark .fixed .bg-slate-50,
+html.dark .fixed .bg-slate-50\/80 {
+  background-color: #162033 !important;
+}
+
+html.dark main .bg-slate-100,
+html.dark main .bg-slate-100\/75,
+html.dark .fixed .bg-slate-100 {
+  background-color: #1a253a !important;
+}
+
+html.dark main .border-slate-100,
+html.dark main .border-slate-200,
+html.dark main .border-slate-200\/80,
+html.dark main .border-slate-200\/90,
+html.dark main .border-slate-300,
+html.dark .fixed .border-slate-100,
+html.dark .fixed .border-slate-200,
+html.dark .fixed .border-slate-200\/90 {
+  border-color: #24324a !important;
+}
+
+html.dark main .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #1f2b40 !important;
+}
+
+html.dark main .text-slate-900,
+html.dark .fixed .text-slate-900 {
+  color: #f8fafc !important;
+}
+
+html.dark main .text-slate-800,
+html.dark .fixed .text-slate-800 {
+  color: #e2e8f0 !important;
+}
+
+html.dark main .text-slate-700,
+html.dark .fixed .text-slate-700 {
+  color: #cbd5e1 !important;
+}
+
+html.dark main .text-slate-600,
+html.dark .fixed .text-slate-600 {
+  color: #94a3b8 !important;
+}
+
+html.dark main .text-slate-500,
+html.dark .fixed .text-slate-500 {
+  color: #8b9bb4 !important;
+}
+
+html.dark main .hover\:bg-slate-50:hover,
+html.dark main .hover\:bg-slate-50\/70:hover,
+html.dark main .hover\:bg-slate-50\/60:hover,
+html.dark .fixed .hover\:bg-slate-100:hover {
+  background-color: #1d293f !important;
+}
+
+html.dark main input,
+html.dark main select,
+html.dark main textarea,
+html.dark .fixed input,
+html.dark .fixed select,
+html.dark .fixed textarea {
+  color: #f1f5f9;
+}
+
+html.dark main select option,
+html.dark .fixed select option {
+  background-color: #111827;
+  color: #f1f5f9;
+}
+
+/* Badges e fundos suaves adaptados no modo escuro */
+html.dark main .bg-blue-50,
+html.dark main .bg-blue-50\/70,
+html.dark main .bg-blue-50\/50,
+html.dark main .bg-blue-50\/40 {
+  background-color: rgba(37, 99, 235, 0.16) !important;
+}
+
+html.dark main .bg-emerald-50,
+html.dark main .bg-emerald-50\/70,
+html.dark main .bg-emerald-50\/25,
+html.dark main .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.16) !important;
+}
+
+html.dark main .bg-violet-50,
+html.dark main .bg-violet-50\/70,
+html.dark main .bg-violet-50\/50,
+html.dark main .bg-violet-50\/40,
+html.dark main .bg-violet-100 {
+  background-color: rgba(139, 92, 246, 0.16) !important;
+}
+
+html.dark main .bg-amber-50,
+html.dark main .bg-amber-50\/70,
+html.dark main .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+}
+
+html.dark main .bg-red-50,
+html.dark main .bg-red-50\/70,
+html.dark .fixed .bg-red-50,
+html.dark .fixed .bg-red-50\/70 {
+  background-color: rgba(239, 68, 68, 0.16) !important;
+}
+
+html.dark main .text-blue-700,
+html.dark main .text-blue-600 {
+  color: #60a5fa !important;
+}
+
+html.dark main .text-emerald-700,
+html.dark main .text-emerald-800 {
+  color: #34d399 !important;
+}
+
+html.dark main .text-violet-700,
+html.dark main .text-violet-800 {
+  color: #c4b5fd !important;
+}
+
+html.dark main .text-amber-700,
+html.dark main .text-amber-800,
+html.dark main .text-amber-900 {
+  color: #fbbf24 !important;
+}
+
+html.dark main .text-red-700,
+html.dark main .text-red-800,
+html.dark .fixed .text-red-800 {
+  color: #fca5a5 !important;
+}
+
+/* Mantém SVG donuts legíveis no modo dark */
+html.dark svg text.fill-slate-900 {
+  fill: #f8fafc !important;
+}
+html.dark svg circle[stroke="#f1f5f9"] {
+  stroke: #1e293b !important;
 }

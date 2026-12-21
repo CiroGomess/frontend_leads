@@ -527,7 +527,7 @@ function ConversasInner() {
           <div className="flex items-center gap-2.5 text-xs font-medium text-amber-900">
             <MessageCircle className="w-4 h-4 text-amber-600 shrink-0" />
             <span>
-              Seu WhatsApp está desconectado na Evolution API. Conecte via QR Code para receber respostas em tempo real e responder clientes por aqui.
+              Seu WhatsApp está desconectado. Conecte via QR Code para receber respostas em tempo real e responder clientes por aqui.
             </span>
           </div>
           <Link
