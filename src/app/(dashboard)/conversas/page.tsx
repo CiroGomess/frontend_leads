@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import {
   ArrowDownToLine,
   ArrowLeft,
+  Bell,
   Bot,
   Check,
   CheckCheck,
@@ -13,6 +14,8 @@ import {
   Loader2,
   MessageCircle,
   MessagesSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
   Paperclip,
@@ -499,14 +502,44 @@ function ConversasInner() {
   const [crmStageMap, setCrmStageMap] = useState<Record<string, string>>({});
   const [stageMenuOpen, setStageMenuOpen] = useState(false);
 
+  // Lista de conversas recolhível + alerta de nova mensagem
+  const [showChatList, setShowChatList] = useState(true);
+  const [incomingAlert, setIncomingAlert] = useState<{
+    phone_digits: string;
+    name: string;
+    avatar?: string;
+    text: string;
+  } | null>(null);
+  const prevChatTsRef = useRef<Record<string, number>>({});
+  const chatsInitializedRef = useRef(false);
+  const activePhoneRef = useRef(activePhone);
+  const alertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    activePhoneRef.current = activePhone;
+  }, [activePhone]);
+
   // Copiloto IA (painel direito — aberto por padrão apenas em telas >= 1280px)
   const [showAiPanel, setShowAiPanel] = useState(false);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && window.innerWidth >= 1280) {
-      setShowAiPanel(true);
+    if (typeof window !== "undefined") {
+      if (window.innerWidth >= 1280) setShowAiPanel(true);
+      try {
+        if (localStorage.getItem("ml-chat-list-open") === "0") setShowChatList(false);
+      } catch {}
     }
   }, []);
+
+  function toggleChatList(next?: boolean) {
+    setShowChatList((cur) => {
+      const val = typeof next === "boolean" ? next : !cur;
+      try {
+        localStorage.setItem("ml-chat-list-open", val ? "1" : "0");
+      } catch {}
+      return val;
+    });
+  }
   const [goalKey, setGoalKey] = useState("converter");
   const [customGoal, setCustomGoal] = useState("");
   const [savedOffer, setSavedOffer] = useState("");
@@ -556,6 +589,34 @@ function ConversasInner() {
       );
       setConnected(Boolean(res.connected));
       const list = Array.isArray(res.chats) ? res.chats : [];
+      if (chatsInitializedRef.current) {
+        const newestIncoming = list.find(
+          (c) =>
+            !c.last_from_me &&
+            c.last_message &&
+            c.timestamp > (prevChatTsRef.current[c.phone_digits] || 0) &&
+            c.phone_digits !== activePhoneRef.current
+        );
+        if (newestIncoming) {
+          setIncomingAlert({
+            phone_digits: newestIncoming.phone_digits,
+            name: newestIncoming.name,
+            avatar: newestIncoming.avatar,
+            text: newestIncoming.last_message,
+          });
+          if (alertTimerRef.current) clearTimeout(alertTimerRef.current);
+          alertTimerRef.current = setTimeout(() => setIncomingAlert(null), 12000);
+        }
+      } else if (list.length > 0) {
+        chatsInitializedRef.current = true;
+      }
+      const nextTs: Record<string, number> = { ...prevChatTsRef.current };
+      for (const c of list) {
+        if (c.timestamp > (nextTs[c.phone_digits] || 0)) {
+          nextTs[c.phone_digits] = c.timestamp;
+        }
+      }
+      prevChatTsRef.current = nextTs;
       setChats(list);
       setActivePhone((cur) => {
         if (cur && list.some((c) => c.phone_digits === cur)) return cur;
@@ -831,24 +892,32 @@ function ConversasInner() {
       {/* Container principal responsivo: Mobile (lista/chat) | Notebook (2 cols + drawer IA) | Desktop XL (3 cols) */}
       <section
         className={`relative rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden grid grid-cols-1 h-[calc(100dvh-170px)] min-h-[520px] ${
-          showAiPanel
-            ? "lg:grid-cols-[250px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_296px]"
-            : "lg:grid-cols-[280px_minmax(0,1fr)]"
+          showChatList
+            ? showAiPanel
+              ? "lg:grid-cols-[250px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_296px]"
+              : "lg:grid-cols-[280px_minmax(0,1fr)]"
+            : showAiPanel
+            ? "lg:grid-cols-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_310px]"
+            : "lg:grid-cols-[minmax(0,1fr)]"
         }`}
       >
         {/* COLUNA ESQUERDA: LISTA DE CONVERSAS */}
         <aside
           className={`border-r border-slate-200/80 flex-col min-h-0 min-w-0 bg-white ${
-            mobileView === "chat" ? "hidden lg:flex" : "flex"
+            !showChatList
+              ? "hidden"
+              : mobileView === "chat"
+              ? "hidden lg:flex"
+              : "flex"
           }`}
         >
           <div className="p-3.5 border-b border-slate-100 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="inline-flex p-1 rounded-xl bg-slate-100 flex-1">
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="inline-flex p-1 rounded-xl bg-slate-100 flex-1 min-w-0">
                 <button
                   type="button"
                   onClick={() => setTab("leads")}
-                  className={`flex-1 h-7 px-2.5 rounded-lg text-xs font-semibold transition ${
+                  className={`flex-1 h-7 px-2 rounded-lg text-xs font-semibold transition truncate ${
                     tab === "leads"
                       ? "bg-white text-slate-900 shadow-xs"
                       : "text-slate-500 hover:text-slate-800"
@@ -859,7 +928,7 @@ function ConversasInner() {
                 <button
                   type="button"
                   onClick={() => setTab("all")}
-                  className={`flex-1 h-7 px-2.5 rounded-lg text-xs font-semibold transition ${
+                  className={`flex-1 h-7 px-2 rounded-lg text-xs font-semibold transition truncate ${
                     tab === "all"
                       ? "bg-white text-slate-900 shadow-xs"
                       : "text-slate-500 hover:text-slate-800"
@@ -875,6 +944,14 @@ function ConversasInner() {
                 className="inline-flex items-center justify-center w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 shrink-0"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loadingChats ? "animate-spin" : ""}`} />
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleChatList(false)}
+                title="Recolher lista de conversas"
+                className="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 shrink-0"
+              >
+                <PanelLeftClose className="w-3.5 h-3.5" />
               </button>
             </div>
 
@@ -988,12 +1065,39 @@ function ConversasInner() {
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <button
                     type="button"
-                    onClick={() => setMobileView("list")}
+                    onClick={() => {
+                      setShowChatList(true);
+                      setMobileView("list");
+                    }}
                     aria-label="Voltar para lista de conversas"
                     className="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 bg-slate-50 text-slate-600 shrink-0"
                   >
                     <ArrowLeft className="w-4 h-4" />
                   </button>
+                  {!showChatList && (() => {
+                    const waitingCount = chats.filter(
+                      (c) =>
+                        !c.last_from_me &&
+                        Boolean(c.last_message) &&
+                        c.phone_digits !== activePhone
+                    ).length;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => toggleChatList(true)}
+                        title="Expandir lista de conversas"
+                        className="relative hidden lg:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 shrink-0 transition"
+                      >
+                        <PanelLeftOpen className="w-3.5 h-3.5" />
+                        <span>Conversas</span>
+                        {waitingCount > 0 && (
+                          <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 text-white text-[10px] font-bold animate-pulse">
+                            {waitingCount}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })()}
                   <ContactAvatar
                     name={activeChat.name}
                     avatar={activeChat.avatar}
@@ -1128,6 +1232,45 @@ function ConversasInner() {
                   </button>
                 </div>
               </div>
+
+              {/* Alerta em tempo real de nova mensagem (visível mesmo com a lista recolhida) */}
+              {incomingAlert && (
+                <div className="px-3 sm:px-4 py-2.5 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-emerald-500 text-white shrink-0 animate-pulse">
+                      <Bell className="w-3.5 h-3.5" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-900 truncate">
+                        Nova mensagem de {incomingAlert.name}
+                      </div>
+                      <div className="text-[11px] text-slate-600 truncate">
+                        {incomingAlert.text}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActivePhone(incomingAlert.phone_digits);
+                        setIncomingAlert(null);
+                      }}
+                      className="h-7 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition"
+                    >
+                      Abrir conversa
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIncomingAlert(null)}
+                      aria-label="Fechar alerta"
+                      className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-slate-500 hover:bg-emerald-100"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Mensagens */}
               <div className="flex-1 overflow-y-auto px-5 py-4 space-y-2.5">
@@ -1311,6 +1454,16 @@ function ConversasInner() {
               <p className="text-xs text-slate-500 max-w-sm">
                 Escolha um cliente na lista ao lado para ler o histórico completo e responder diretamente pelo WhatsApp conectado.
               </p>
+              {!showChatList && (
+                <button
+                  type="button"
+                  onClick={() => toggleChatList(true)}
+                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold mt-2"
+                >
+                  <PanelLeftOpen className="w-3.5 h-3.5" />
+                  Mostrar lista de conversas
+                </button>
+              )}
             </div>
           )}
         </div>
