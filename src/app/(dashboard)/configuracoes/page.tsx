@@ -161,97 +161,51 @@ const MODEL_CATALOG: ModelOption[] = [
   },
 ];
 
-function ProviderLogo({ modelId }: { modelId: string }) {
-  const prefix = (modelId.split("/")[0] || "").toLowerCase();
+const LOBE_CDN = "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons";
 
-  if (prefix === "anthropic") {
-    return (
-      <div className="w-8 h-8 rounded-lg bg-[#d97757]/15 border border-[#d97757]/30 text-[#d97757] flex items-center justify-center shrink-0">
-        <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor" aria-hidden="true">
-          <path d="M13.8 3.5h-3.6L4.5 20.5h3.2l1.2-3.7h6.2l1.2 3.7h3.2L13.8 3.5zm-4 10.6L12 7.3l2.2 6.8H9.8z" />
-        </svg>
-      </div>
-    );
-  }
-  if (prefix === "openai") {
-    return (
-      <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 flex items-center justify-center shrink-0">
-        <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
-          <circle cx="12" cy="12" r="3.2" />
-          <path d="M12 3.5a4.5 4.5 0 0 1 4.2 6.1M19.4 7.8a4.5 4.5 0 0 1-3.2 7.6M19.4 16.2a4.5 4.5 0 0 1-7.4 1.5M12 20.5a4.5 4.5 0 0 1-4.2-6.1M4.6 16.2a4.5 4.5 0 0 1 3.2-7.6M4.6 7.8a4.5 4.5 0 0 1 7.4-1.5" strokeLinecap="round" />
-        </svg>
-      </div>
-    );
-  }
-  if (prefix === "google") {
-    return (
-      <div className="w-8 h-8 rounded-lg bg-blue-500/15 border border-blue-500/30 text-blue-600 flex items-center justify-center shrink-0">
-        <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor" aria-hidden="true">
-          <path d="M12 2c.7 5.1 4.9 9.3 10 10-5.1.7-9.3 4.9-10 10-.7-5.1-4.9-9.3-10-10 5.1-.7 9.3-4.9 10-10z" />
-        </svg>
-      </div>
-    );
-  }
-  if (prefix === "meta-llama") {
-    return (
-      <div className="w-8 h-8 rounded-lg bg-[#0668E1]/15 border border-[#0668E1]/30 text-[#0668E1] flex items-center justify-center shrink-0">
-        <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.1" aria-hidden="true">
-          <path d="M4.5 14.5c0-3.2 2-6 4.2-6 1.8 0 2.9 1.6 3.3 3.5.4-1.9 1.5-3.5 3.3-3.5 2.2 0 4.2 2.8 4.2 6 0 2-1.1 3.2-2.6 3.2-1.7 0-2.9-1.5-4.9-4.7-2 3.2-3.2 4.7-4.9 4.7-1.5 0-2.6-1.2-2.6-3.2z" strokeLinejoin="round" />
-        </svg>
-      </div>
-    );
-  }
-  if (prefix === "deepseek") {
-    return (
-      <div className="w-8 h-8 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-600 flex items-center justify-center shrink-0">
-        <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor" aria-hidden="true">
-          <path d="M4 13.5c0-4.2 3.7-7.5 8.5-7.5 3.3 0 6.1 1.7 7.4 4.3.7-.3 1.4-.7 2.1-1.3-.3 2.1-1.3 3.8-2.6 4.9-.9 2.6-3.7 4.6-7.1 4.6C7.6 18.5 4 16.4 4 13.5zm9.5-2a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z" />
-        </svg>
-      </div>
-    );
-  }
-  if (prefix === "mistralai") {
-    return (
-      <div className="w-8 h-8 rounded-lg bg-orange-500/15 border border-orange-500/30 text-orange-500 flex items-center justify-center shrink-0">
-        <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor" aria-hidden="true">
-          <rect x="3" y="5" width="3.5" height="3.5" />
-          <rect x="17.5" y="5" width="3.5" height="3.5" />
-          <rect x="3" y="9" width="7" height="3.5" />
-          <rect x="14" y="9" width="7" height="3.5" />
-          <rect x="3" y="13" width="18" height="3.5" />
-          <rect x="3" y="17" width="3.5" height="2.5" />
-          <rect x="10.25" y="17" width="3.5" height="2.5" />
-          <rect x="17.5" y="17" width="3.5" height="2.5" />
-        </svg>
-      </div>
-    );
-  }
-  if (prefix === "qwen") {
-    return (
-      <div className="w-8 h-8 rounded-lg bg-violet-500/15 border border-violet-500/30 text-violet-600 flex items-center justify-center shrink-0">
-        <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.1" aria-hidden="true">
-          <polygon points="12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5" strokeLinejoin="round" />
-          <circle cx="12" cy="12" r="2.8" />
-          <path d="M14.2 14.2L17.5 17.5" strokeLinecap="round" />
-        </svg>
-      </div>
-    );
-  }
+function getOfficialLogoUrl(modelId: string): string {
+  const low = modelId.toLowerCase();
+  const prefix = low.split("/")[0] || "";
+  if (low.startsWith("google/gemma")) return `${LOBE_CDN}/gemma-color.svg`;
+  if (prefix === "google") return `${LOBE_CDN}/gemini-color.svg`;
+  if (prefix === "anthropic") return `${LOBE_CDN}/claude-color.svg`;
+  if (prefix === "openai") return `${LOBE_CDN}/openai.svg`;
+  if (prefix === "meta-llama") return `${LOBE_CDN}/meta-color.svg`;
+  if (prefix === "deepseek") return `${LOBE_CDN}/deepseek-color.svg`;
+  if (prefix === "mistralai") return `${LOBE_CDN}/mistral-color.svg`;
+  if (prefix === "qwen") return `${LOBE_CDN}/qwen-color.svg`;
   if (prefix === "prime-intellect") {
+    return "https://www.google.com/s2/favicons?domain=primeintellect.ai&sz=64";
+  }
+  if (prefix === "scaledown") {
+    return "https://www.google.com/s2/favicons?domain=scaledown.ai&sz=64";
+  }
+  return `${LOBE_CDN}/openrouter.svg`;
+}
+
+function ProviderLogo({ modelId }: { modelId: string }) {
+  const [broken, setBroken] = useState(false);
+  const logoUrl = getOfficialLogoUrl(modelId);
+  const label = (modelId.split("/")[0] || "AI").slice(0, 2).toUpperCase();
+
+  if (!broken) {
     return (
-      <div className="w-8 h-8 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-600 flex items-center justify-center shrink-0">
-        <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <path d="M12 3L20 8v8l-8 5-8-5V8l8-5z" strokeLinejoin="round" />
-          <path d="M12 3v18M4 8l8 5 8-5" strokeLinejoin="round" />
-        </svg>
+      <div className="w-8 h-8 rounded-lg bg-white border border-slate-200/90 shadow-2xs flex items-center justify-center shrink-0 p-1.5 overflow-hidden">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={logoUrl}
+          alt={modelId}
+          loading="lazy"
+          onError={() => setBroken(true)}
+          className="w-full h-full object-contain"
+        />
       </div>
     );
   }
+
   return (
-    <div className="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-600 flex items-center justify-center shrink-0">
-      <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-        <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" strokeLinejoin="round" />
-      </svg>
+    <div className="w-8 h-8 rounded-lg bg-violet-50 border border-violet-200 text-violet-700 font-display text-[11px] font-bold flex items-center justify-center shrink-0">
+      {label}
     </div>
   );
 }
