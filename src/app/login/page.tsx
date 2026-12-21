@@ -13,7 +13,7 @@ import {
   User,
 } from "lucide-react";
 import { API_BASE, APP_NAME, setAuthToken } from "@/lib/api";
-import loginHeroImg from "@/assets/login-hero.jpg";
+import loginHeroImg from "@/assets/login-hero.png";
 
 function GoogleMapsRealIcon({ className = "w-5 h-5" }: { className?: string }) {
   return (
@@ -159,15 +159,14 @@ export default function LoginPage() {
             </p>
           </div>
 
-          {/* Ilustração 3D exclusiva (import estático bundlado pelo Next.js) */}
-          <div className="relative rounded-2xl overflow-hidden border border-white/10 shadow-[0_24px_70px_rgba(0,0,0,0.55)] bg-[#070d1a]">
+          {/* Ilustração 3D em PNG transparente flutuando direto no fundo */}
+          <div className="relative flex items-center justify-center py-1">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={loginHeroImg.src}
               alt="Mapeamento comercial e prospecção B2B"
-              className="w-full h-auto object-cover block"
+              className="w-full max-w-[460px] h-auto object-contain block drop-shadow-[0_20px_45px_rgba(37,99,235,0.28)] select-none"
             />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070d1a]/75 via-transparent to-transparent" />
           </div>
 
           {/* 3 módulos com ícones oficiais reais */}
