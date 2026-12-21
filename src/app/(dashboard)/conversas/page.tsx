@@ -16,12 +16,15 @@ import {
   Loader2,
   MessageCircle,
   MessagesSquare,
+  Mic,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
   Paperclip,
+  Pause,
   Phone,
+  Play,
   Plus,
   QrCode,
   RefreshCw,
@@ -215,12 +218,226 @@ function dataUrlToBlobUrl(dataUrl: string): string {
   return URL.createObjectURL(new Blob([bytes], { type: mime }));
 }
 
+function buildWaveformBars(seed: string, count = 34): number[] {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const bars: number[] = [];
+  for (let i = 0; i < count; i++) {
+    h ^= h << 13;
+    h ^= h >>> 17;
+    h ^= h << 5;
+    // Envelope mais suave nas pontas e picos no meio (estilo voz real do WhatsApp)
+    const edge = Math.sin((i / (count - 1)) * Math.PI);
+    const rand = ((h >>> 0) % 100) / 100;
+    const height = Math.round(18 + (0.25 + 0.75 * edge) * rand * 82);
+    bars.push(Math.max(16, Math.min(100, height)));
+  }
+  return bars;
+}
+
+function fmtAudioSec(sec: number): string {
+  if (!isFinite(sec) || sec < 0) return "0:00";
+  const s = Math.floor(sec);
+  const mm = Math.floor(s / 60);
+  const ss = s % 60;
+  return `${mm}:${String(ss).padStart(2, "0")}`;
+}
+
+function WhatsAppAudioPlayer({
+  src,
+  msgId,
+  fromMe,
+  avatar,
+  name,
+}: {
+  src: string;
+  msgId: string;
+  fromMe: boolean;
+  avatar?: string;
+  name: string;
+}) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [speed, setSpeed] = useState<1 | 1.5 | 2>(1);
+  const [imgBroken, setImgBroken] = useState(false);
+
+  const bars = useMemo(() => buildWaveformBars(msgId || src.slice(-24), 34), [msgId, src]);
+  const progress = duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0;
+
+  useEffect(() => {
+    setImgBroken(false);
+  }, [avatar]);
+
+  function togglePlay() {
+    const el = audioRef.current;
+    if (!el) return;
+    if (playing) {
+      el.pause();
+    } else {
+      el.play().catch(() => {});
+    }
+  }
+
+  function cycleSpeed() {
+    const next: 1 | 1.5 | 2 = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1;
+    setSpeed(next);
+    if (audioRef.current) audioRef.current.playbackRate = next;
+  }
+
+  function handleSeek(e: React.MouseEvent<HTMLDivElement>) {
+    const el = audioRef.current;
+    if (!el || !duration) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    el.currentTime = ratio * duration;
+    setCurrentTime(el.currentTime);
+  }
+
+  return (
+    <div className="flex items-center gap-3 min-w-[248px] sm:min-w-[278px] max-w-full py-0.5 select-none">
+      <audio
+        ref={audioRef}
+        src={src}
+        preload="metadata"
+        onLoadedMetadata={(e) => {
+          const d = e.currentTarget.duration;
+          if (isFinite(d) && d > 0) setDuration(d);
+        }}
+        onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => {
+          setPlaying(false);
+          setCurrentTime(0);
+        }}
+      />
+
+      {/* Botão Play / Pause */}
+      <button
+        type="button"
+        onClick={togglePlay}
+        aria-label={playing ? "Pausar áudio" : "Ouvir áudio"}
+        className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition ${
+          fromMe
+            ? "text-white hover:bg-white/15"
+            : "text-slate-700 hover:bg-slate-200/70"
+        }`}
+      >
+        {playing ? (
+          <Pause className="w-5 h-5 fill-current" />
+        ) : (
+          <Play className="w-5 h-5 fill-current translate-x-[1px]" />
+        )}
+      </button>
+
+      {/* Ondinhas (Waveform) + Tempo + Velocidade */}
+      <div className="flex-1 min-w-0 space-y-1.5">
+        <div
+          onClick={handleSeek}
+          role="slider"
+          aria-label="Progresso do áudio"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(duration)}
+          aria-valuenow={Math.round(currentTime)}
+          tabIndex={0}
+          className="relative h-7 flex items-center gap-[2px] cursor-pointer"
+        >
+          {bars.map((h, i) => {
+            const barPos = (i + 0.5) / bars.length;
+            const passed = barPos <= progress;
+            return (
+              <span
+                key={i}
+                style={{ height: `${Math.max(4, Math.round((h / 100) * 24))}px` }}
+                className={`flex-1 rounded-full transition-colors duration-100 ${
+                  passed
+                    ? fromMe
+                      ? "bg-white"
+                      : "bg-sky-500"
+                    : fromMe
+                    ? "bg-white/40"
+                    : "bg-slate-400/50"
+                }`}
+              />
+            );
+          })}
+
+          {/* Bolinha azul indicadora (estilo WhatsApp) */}
+          <span
+            style={{ left: `calc(${progress * 100}% - 5px)` }}
+            className="absolute top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-sky-400 shadow-sm ring-2 ring-sky-400/30 pointer-events-none transition-[left] duration-75"
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-2 text-[10px] font-mono leading-none">
+          <span className={fromMe ? "text-emerald-100/90" : "text-slate-400"}>
+            {playing || currentTime > 0 ? fmtAudioSec(currentTime) : fmtAudioSec(duration)}
+          </span>
+          {(playing || currentTime > 0) && (
+            <button
+              type="button"
+              onClick={cycleSpeed}
+              title="Alterar velocidade do áudio"
+              className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold transition ${
+                fromMe
+                  ? "bg-white/20 hover:bg-white/30 text-white"
+                  : "bg-slate-200 hover:bg-slate-300 text-slate-700"
+              }`}
+            >
+              {speed}x
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Foto da pessoa + selo de microfone (estilo WhatsApp) */}
+      <div className="relative shrink-0">
+        {!fromMe && avatar && !imgBroken ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            src={avatar}
+            alt={name}
+            onError={() => setImgBroken(true)}
+            className="w-11 h-11 rounded-full object-cover border border-white/20 shadow-xs"
+          />
+        ) : (
+          <div
+            className={`w-11 h-11 rounded-full flex items-center justify-center text-xs font-bold border ${
+              fromMe
+                ? "bg-emerald-700/80 text-white border-emerald-400/30"
+                : "bg-slate-200 text-slate-700 border-slate-300"
+            }`}
+          >
+            {fromMe ? "EU" : initialsOf(name)}
+          </div>
+        )}
+        <span
+          className={`absolute -bottom-0.5 -left-1 w-5 h-5 rounded-full flex items-center justify-center shadow-xs ${
+            fromMe ? "bg-emerald-700 text-sky-300" : "bg-slate-800 text-sky-400"
+          }`}
+        >
+          <Mic className="w-3 h-3" />
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function MediaBubble({
   msg,
   phone,
+  avatar,
+  contactName,
 }: {
   msg: ChatMessage;
   phone: string;
+  avatar?: string;
+  contactName: string;
 }) {
   const isAudio = msg.text.startsWith("[Áudio]");
   const isImage = msg.text.startsWith("[Imagem]");
@@ -360,11 +577,12 @@ function MediaBubble({
   return (
     <div className="space-y-1.5">
       {isAudio && (
-        <audio
-          controls
-          preload="metadata"
+        <WhatsAppAudioPlayer
           src={dataUrl}
-          className="h-9 w-64 max-w-full rounded-lg"
+          msgId={msg.id}
+          fromMe={msg.from_me}
+          avatar={avatar}
+          name={contactName}
         />
       )}
       {(isImage || isSticker) && (
@@ -1523,7 +1741,12 @@ function ConversasInner() {
                         }`}
                       >
                         {isMediaMessage(m.text) ? (
-                          <MediaBubble msg={m} phone={activeChat.phone_digits} />
+                          <MediaBubble
+                            msg={m}
+                            phone={activeChat.phone_digits}
+                            avatar={activeChat.avatar}
+                            contactName={activeChat.name}
+                          />
                         ) : (
                           <div>{m.text}</div>
                         )}
