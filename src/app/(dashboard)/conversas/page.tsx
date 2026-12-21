@@ -3,11 +3,15 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowDownToLine,
+  Bot,
   Check,
   CheckCheck,
   Loader2,
   MessageCircle,
   MessagesSquare,
+  PanelRightClose,
+  PanelRightOpen,
   Phone,
   QrCode,
   RefreshCw,
@@ -21,6 +25,7 @@ interface ChatItem {
   phone_digits: string;
   phone_display: string;
   name: string;
+  avatar?: string;
   is_lead: boolean;
   job_id: string;
   last_message: string;
@@ -36,6 +41,20 @@ interface ChatMessage {
   timestamp: number;
   push_name?: string;
 }
+
+interface AiReplySuggestion {
+  temperatura: string;
+  leitura: string;
+  resposta: string;
+  model?: string;
+}
+
+const GOAL_OPTIONS = [
+  { key: "converter", label: "Converter / Avançar", prompt: "Avançar a conversa e conduzir o cliente para aceitar ver um exemplo ou proposta." },
+  { key: "agendar", label: "Agendar reunião", prompt: "Convidar o cliente para uma conversa rápida de 10 minutos para mostrar como podemos ajudar." },
+  { key: "objecao", label: "Quebrar objeção", prompt: "Responder a dúvida ou objeção com segurança, valor e sem pressionar." },
+  { key: "followup", label: "Retomar conversa", prompt: "Fazer um follow-up leve, educado e inteligente para retomar a atenção do cliente." },
+];
 
 function formatTime(ts: number): string {
   if (!ts) return "";
@@ -58,6 +77,44 @@ function initialsOf(name: string): string {
   return (parts[0] || "?").slice(0, 2).toUpperCase();
 }
 
+function ContactAvatar({
+  name,
+  avatar,
+  isLead,
+}: {
+  name: string;
+  avatar?: string;
+  isLead?: boolean;
+}) {
+  const [imgBroken, setImgBroken] = useState(false);
+
+  useEffect(() => {
+    setImgBroken(false);
+  }, [avatar]);
+
+  if (avatar && !imgBroken) {
+    return (
+      /* eslint-disable-next-line @next/next/no-img-element */
+      <img
+        src={avatar}
+        alt={name}
+        onError={() => setImgBroken(true)}
+        className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0 bg-slate-100"
+      />
+    );
+  }
+
+  return (
+    <div
+      className={`w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+        isLead ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
+      }`}
+    >
+      {initialsOf(name)}
+    </div>
+  );
+}
+
 export default function ConversasPage() {
   const [connected, setConnected] = useState<boolean | null>(null);
   const [chats, setChats] = useState<ChatItem[]>([]);
@@ -73,8 +130,27 @@ export default function ConversasPage() {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
 
+  // Copiloto IA (painel direito)
+  const [showAiPanel, setShowAiPanel] = useState(true);
+  const [goalKey, setGoalKey] = useState("converter");
+  const [customGoal, setCustomGoal] = useState("");
+  const [savedOffer, setSavedOffer] = useState("");
+  const [savedTone, setSavedTone] = useState("consultivo");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState("");
+  const [aiByPhone, setAiByPhone] = useState<Record<string, AiReplySuggestion>>({});
+
   const endRef = useRef<HTMLDivElement | null>(null);
+  const replyInputRef = useRef<HTMLTextAreaElement | null>(null);
   const prevMsgCount = useRef(0);
+
+  useEffect(() => {
+    try {
+      const cfg = JSON.parse(localStorage.getItem("ml-evo-cfg") || "{}");
+      if (cfg.offer) setSavedOffer(cfg.offer);
+      if (cfg.tone) setSavedTone(cfg.tone);
+    } catch {}
+  }, []);
 
   async function loadChats(silent = false) {
     if (!silent) setLoadingChats(true);
@@ -124,6 +200,7 @@ export default function ConversasPage() {
   useEffect(() => {
     prevMsgCount.current = 0;
     setSendError("");
+    setAiError("");
     if (!activePhone) {
       setMessages([]);
       return;
@@ -157,6 +234,54 @@ export default function ConversasPage() {
     () => chats.find((c) => c.phone_digits === activePhone) || null,
     [chats, activePhone]
   );
+
+  const activeSuggestion = activePhone ? aiByPhone[activePhone] : undefined;
+
+  async function handleSuggestReply() {
+    if (!activeChat) return;
+    setAiLoading(true);
+    setAiError("");
+    const preset = GOAL_OPTIONS.find((g) => g.key === goalKey)?.prompt || "";
+    const finalGoal = customGoal.trim() ? `${preset} ${customGoal.trim()}`.trim() : preset;
+    try {
+      const res = await apiFetch<{
+        ok: boolean;
+        temperatura: string;
+        leitura: string;
+        resposta: string;
+        model?: string;
+      }>("/api/v1/ai/suggest-reply", {
+        method: "POST",
+        body: JSON.stringify({
+          contact_name: activeChat.name,
+          messages,
+          offer: savedOffer,
+          goal: finalGoal,
+          tone: savedTone,
+        }),
+      });
+      setAiByPhone((prev) => ({
+        ...prev,
+        [activeChat.phone_digits]: {
+          temperatura: res.temperatura || "Morno",
+          leitura: res.leitura || "",
+          resposta: res.resposta || "",
+          model: res.model,
+        },
+      }));
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : "Erro ao gerar sugestão com a OpenRouter.");
+    } finally {
+      setAiLoading(false);
+    }
+  }
+
+  function applySuggestionToInput(text: string) {
+    setReplyText(text);
+    setTimeout(() => {
+      replyInputRef.current?.focus();
+    }, 30);
+  }
 
   async function handleSendReply(e?: React.FormEvent) {
     if (e) e.preventDefault();
@@ -192,13 +317,12 @@ export default function ConversasPage() {
 
   return (
     <div className="space-y-4">
-      {/* Aviso discreto se WhatsApp estiver desconectado */}
       {connected === false && (
         <div className="rounded-2xl bg-amber-50 border border-amber-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-xs font-medium text-amber-900">
             <MessageCircle className="w-4 h-4 text-amber-600 shrink-0" />
             <span>
-              Seu WhatsApp está desconectado na Evolution API. Conecte via QR Code para ver as respostas em tempo real e responder clientes por aqui.
+              Seu WhatsApp está desconectado na Evolution API. Conecte via QR Code para receber respostas em tempo real e responder clientes por aqui.
             </span>
           </div>
           <Link
@@ -211,8 +335,14 @@ export default function ConversasPage() {
         </div>
       )}
 
-      {/* Container principal estilo WhatsApp Web */}
-      <section className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden grid grid-cols-1 lg:grid-cols-[340px_1fr] h-[calc(100vh-195px)] min-h-[540px]">
+      {/* Container principal: Lista | Chat | Copiloto IA */}
+      <section
+        className={`rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden grid grid-cols-1 h-[calc(100vh-195px)] min-h-[560px] ${
+          showAiPanel
+            ? "lg:grid-cols-[290px_1fr_320px]"
+            : "lg:grid-cols-[320px_1fr]"
+        }`}
+      >
         {/* COLUNA ESQUERDA: LISTA DE CONVERSAS */}
         <aside className="border-r border-slate-200/80 flex flex-col min-h-0 bg-white">
           <div className="p-3.5 border-b border-slate-100 space-y-2.5">
@@ -262,7 +392,6 @@ export default function ConversasPage() {
             </div>
           </div>
 
-          {/* Lista rolável */}
           <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
             {loadingChats && chats.length === 0 ? (
               <div className="p-8 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
@@ -279,7 +408,7 @@ export default function ConversasPage() {
                 </div>
                 <p className="text-[11px] text-slate-400">
                   {tab === "leads"
-                    ? "Assim que você disparar mensagens na aba WhatsApp, os clientes aparecem aqui para você conversar."
+                    ? "Assim que você disparar mensagens na aba WhatsApp, os clientes aparecem aqui."
                     : "Conecte seu WhatsApp ou ajuste o filtro de busca."}
                 </p>
                 {tab === "leads" && (
@@ -304,15 +433,7 @@ export default function ConversasPage() {
                       isActive ? "bg-blue-50/70" : "hover:bg-slate-50"
                     }`}
                   >
-                    <div
-                      className={`w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
-                        c.is_lead
-                          ? "bg-emerald-100 text-emerald-700"
-                          : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      {initialsOf(c.name)}
-                    </div>
+                    <ContactAvatar name={c.name} avatar={c.avatar} isLead={c.is_lead} />
 
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
@@ -354,16 +475,18 @@ export default function ConversasPage() {
           </div>
         </aside>
 
-        {/* COLUNA DIREITA: ÁREA DO BATE-PAPO */}
+        {/* COLUNA CENTRAL: ÁREA DO BATE-PAPO */}
         <div className="flex flex-col min-h-0 bg-[#f0f4f8]">
           {activeChat ? (
             <>
               {/* Cabeçalho do chat */}
-              <div className="px-5 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between gap-3">
+              <div className="px-4 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs font-bold shrink-0">
-                    {initialsOf(activeChat.name)}
-                  </div>
+                  <ContactAvatar
+                    name={activeChat.name}
+                    avatar={activeChat.avatar}
+                    isLead={activeChat.is_lead}
+                  />
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <h2 className="font-display text-sm font-bold text-slate-900 truncate">
@@ -372,7 +495,7 @@ export default function ConversasPage() {
                       {activeChat.is_lead && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-semibold shrink-0">
                           <Sparkles className="w-2.5 h-2.5" />
-                          Lead disparado
+                          Lead
                         </span>
                       )}
                     </div>
@@ -383,14 +506,32 @@ export default function ConversasPage() {
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => loadMessages(activeChat.phone_digits, false)}
-                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-600 shrink-0"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${loadingMsgs ? "animate-spin" : ""}`} />
-                  Atualizar
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => loadMessages(activeChat.phone_digits, false)}
+                    title="Atualizar mensagens"
+                    className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-600"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${loadingMsgs ? "animate-spin" : ""}`} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAiPanel((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-xs font-semibold transition ${
+                      showAiPanel
+                        ? "bg-violet-50 border-violet-200 text-violet-700"
+                        : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    {showAiPanel ? (
+                      <PanelRightClose className="w-3.5 h-3.5" />
+                    ) : (
+                      <PanelRightOpen className="w-3.5 h-3.5" />
+                    )}
+                    Copiloto IA
+                  </button>
+                </div>
               </div>
 
               {/* Mensagens */}
@@ -412,7 +553,7 @@ export default function ConversasPage() {
                       className={`flex ${m.from_me ? "justify-end" : "justify-start"}`}
                     >
                       <div
-                        className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 shadow-xs text-[13px] leading-relaxed whitespace-pre-wrap break-words ${
+                        className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 shadow-xs text-[13px] leading-relaxed whitespace-pre-wrap break-words ${
                           m.from_me
                             ? "bg-emerald-600 text-white rounded-br-sm"
                             : "bg-white text-slate-800 border border-slate-200/80 rounded-bl-sm"
@@ -439,20 +580,20 @@ export default function ConversasPage() {
                 <div ref={endRef} />
               </div>
 
-              {/* Erro de envio se houver */}
               {sendError && (
                 <div className="px-5 py-2 bg-red-50 border-t border-red-200 text-xs font-medium text-red-700">
                   {sendError}
                 </div>
               )}
 
-              {/* Campo de resposta */}
+              {/* Campo de resposta (envio sempre manual pelo usuário) */}
               <form
                 onSubmit={handleSendReply}
                 className="p-3.5 bg-white border-t border-slate-200/80 flex items-end gap-2.5"
               >
                 <textarea
-                  rows={1}
+                  ref={replyInputRef}
+                  rows={2}
                   value={replyText}
                   disabled={!connected || sending}
                   onChange={(e) => setReplyText(e.target.value)}
@@ -464,15 +605,15 @@ export default function ConversasPage() {
                   }}
                   placeholder={
                     connected
-                      ? `Responder para ${activeChat.name}… (Enter para enviar)`
+                      ? `Digite ou use a sugestão da IA para responder ${activeChat.name}…`
                       : "Conecte seu WhatsApp para responder…"
                   }
-                  className="flex-1 min-h-[42px] max-h-28 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-emerald-600 text-sm text-slate-900 placeholder:text-slate-400 outline-none resize-none disabled:opacity-60"
+                  className="flex-1 min-h-[44px] max-h-32 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-emerald-600 text-sm text-slate-900 placeholder:text-slate-400 outline-none resize-none disabled:opacity-60"
                 />
                 <button
                   type="submit"
                   disabled={!connected || sending || !replyText.trim()}
-                  className="inline-flex items-center justify-center gap-1.5 h-[42px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs disabled:opacity-50 transition shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs disabled:opacity-50 transition shrink-0"
                 >
                   {sending ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -497,6 +638,139 @@ export default function ConversasPage() {
             </div>
           )}
         </div>
+
+        {/* COLUNA DIREITA: COPILOTO DE CONVERSÃO COM IA (OPENROUTER) */}
+        {showAiPanel && (
+          <aside className="border-l border-slate-200/80 bg-white flex flex-col min-h-0">
+            <div className="px-4 py-3.5 border-b border-slate-100 flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center shrink-0">
+                <Bot className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-display text-xs font-bold text-slate-900">
+                  Copiloto de Conversão (IA)
+                </h3>
+                <p className="text-[11px] text-slate-500 truncate">
+                  Analisa a conversa e sugere a resposta
+                </p>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              {!activeChat ? (
+                <div className="text-xs text-slate-400 text-center py-8">
+                  Abra uma conversa para ativar o Copiloto de IA.
+                </div>
+              ) : (
+                <>
+                  {/* Objetivo rápido */}
+                  <div className="space-y-1.5">
+                    <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      Objetivo da resposta
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {GOAL_OPTIONS.map((g) => (
+                        <button
+                          key={g.key}
+                          type="button"
+                          onClick={() => setGoalKey(g.key)}
+                          className={`h-8 px-2 rounded-lg text-[11px] font-semibold border transition truncate ${
+                            goalKey === g.key
+                              ? "bg-violet-600 border-violet-600 text-white"
+                              : "bg-slate-50 border-slate-200 text-slate-600 hover:border-violet-300"
+                          }`}
+                        >
+                          {g.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Instrução opcional */}
+                  <label className="block space-y-1 text-xs font-semibold text-slate-700">
+                    <span className="text-[11px] text-slate-500">
+                      Detalhe extra (opcional)
+                    </span>
+                    <input
+                      value={customGoal}
+                      onChange={(e) => setCustomGoal(e.target.value)}
+                      placeholder="Ex.: oferecer demonstração grátis hoje"
+                      className="w-full h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-violet-600 text-xs font-normal text-slate-900 outline-none"
+                    />
+                  </label>
+
+                  {/* Botão gerar análise e resposta */}
+                  <button
+                    type="button"
+                    disabled={aiLoading}
+                    onClick={handleSuggestReply}
+                    className="w-full inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold shadow-sm shadow-violet-600/20 disabled:opacity-60 transition"
+                  >
+                    {aiLoading ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-4 h-4" />
+                    )}
+                    {aiLoading ? "Analisando conversa…" : "Analisar e sugerir resposta"}
+                  </button>
+
+                  {aiError && (
+                    <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
+                      {aiError}
+                    </div>
+                  )}
+
+                  {/* Resultado da análise da IA */}
+                  {activeSuggestion ? (
+                    <div className="space-y-3 pt-1">
+                      <div className="p-3 rounded-xl bg-violet-50/70 border border-violet-200/80 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-violet-700">
+                            Leitura da conversa
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-white border border-violet-200 text-[10px] font-bold text-violet-700">
+                            {activeSuggestion.temperatura}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-700 leading-relaxed">
+                          {activeSuggestion.leitura}
+                        </p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                          Resposta sugerida
+                        </span>
+                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 whitespace-pre-wrap leading-relaxed">
+                          {activeSuggestion.resposta}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => applySuggestionToInput(activeSuggestion.resposta)}
+                          className="w-full inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-bold transition"
+                        >
+                          <ArrowDownToLine className="w-3.5 h-3.5" />
+                          Colocar no campo de envio
+                        </button>
+                        <p className="text-[10px] text-slate-400 text-center">
+                          O texto vai para o campo de mensagem — você revisa e aperta <strong>Enviar</strong> quando quiser.
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="p-4 rounded-xl border border-dashed border-slate-200 text-center space-y-1.5">
+                      <Sparkles className="w-5 h-5 text-violet-400 mx-auto" />
+                      <p className="text-[11px] text-slate-500 leading-relaxed">
+                        A IA lê tudo que foi conversado com <strong>{activeChat.name}</strong> e monta uma resposta sob medida para converter o cliente — sem enviar sozinho.
+                      </p>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </aside>
+        )}
       </section>
     </div>
   );
