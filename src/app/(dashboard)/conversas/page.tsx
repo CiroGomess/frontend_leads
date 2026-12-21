@@ -996,18 +996,18 @@ function ConversasInner() {
             mobileView === "chat" ? "hidden lg:flex" : "flex w-full"
           } ${
             showChatList
-              ? "lg:w-[272px] lg:opacity-100 lg:translate-x-0 lg:border-r lg:border-slate-200/80"
+              ? "lg:w-[296px] lg:opacity-100 lg:translate-x-0 lg:border-r lg:border-slate-200/80"
               : "lg:w-0 lg:opacity-0 lg:-translate-x-3 lg:border-r-0 lg:pointer-events-none"
           }`}
         >
-          <div className="flex flex-col h-full min-h-0 w-full lg:w-[272px] shrink-0">
-          <div className="p-3.5 border-b border-slate-100 space-y-2.5">
+          <div className="flex flex-col h-full min-h-0 w-full lg:w-[296px] shrink-0">
+          <div className="p-3 border-b border-slate-100 space-y-2.5">
             <div className="flex items-center justify-between gap-1.5">
               <div className="inline-flex p-1 rounded-xl bg-slate-100 flex-1 min-w-0">
                 <button
                   type="button"
                   onClick={() => setTab("leads")}
-                  className={`flex-1 h-7 px-2 rounded-lg text-xs font-semibold transition truncate ${
+                  className={`flex-1 h-7 px-2 rounded-lg text-[11px] font-semibold transition whitespace-nowrap ${
                     tab === "leads"
                       ? "bg-white text-slate-900 shadow-xs"
                       : "text-slate-500 hover:text-slate-800"
@@ -1018,7 +1018,7 @@ function ConversasInner() {
                 <button
                   type="button"
                   onClick={() => setTab("all")}
-                  className={`flex-1 h-7 px-2 rounded-lg text-xs font-semibold transition truncate ${
+                  className={`flex-1 h-7 px-2 rounded-lg text-[11px] font-semibold transition whitespace-nowrap ${
                     tab === "all"
                       ? "bg-white text-slate-900 shadow-xs"
                       : "text-slate-500 hover:text-slate-800"
@@ -1055,12 +1055,12 @@ function ConversasInner() {
               />
             </div>
 
-            {/* Filtro rápido por Etiquetas coloridas */}
-            <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+            {/* Filtro rápido por Etiquetas coloridas (sem scroll horizontal) */}
+            <div className="flex flex-wrap items-center gap-1">
               <button
                 type="button"
                 onClick={() => setTagFilter("")}
-                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 transition ${
+                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border transition ${
                   !tagFilter
                     ? "bg-blue-600 text-white border-blue-600"
                     : "bg-slate-50 text-slate-500 border-slate-200 hover:text-slate-800"
@@ -1073,7 +1073,7 @@ function ConversasInner() {
                   key={tg.key}
                   type="button"
                   onClick={() => setTagFilter((cur) => (cur === tg.key ? "" : tg.key))}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 transition ${
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border transition ${
                     tagFilter === tg.key
                       ? "bg-blue-600 text-white border-blue-600"
                       : `${tg.pillCls} opacity-85 hover:opacity-100`

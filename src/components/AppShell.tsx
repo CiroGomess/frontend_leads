@@ -17,6 +17,8 @@ import {
   MessageCircle,
   MessagesSquare,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Search,
   Settings,
@@ -93,6 +95,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, loading, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [taskAlertCount, setTaskAlertCount] = useState(0);
@@ -104,8 +107,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       const isDark = saved === "dark";
       setDarkMode(isDark);
       document.documentElement.classList.toggle("dark", isDark);
+      if (localStorage.getItem("ml-sidebar-collapsed") === "1") {
+        setSidebarCollapsed(true);
+      }
     } catch {}
   }, []);
+
+  function toggleSidebar() {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("ml-sidebar-collapsed", next ? "1" : "0");
+      } catch {}
+      return next;
+    });
+  }
 
   function toggleTheme() {
     setDarkMode((prev) => {
@@ -188,24 +204,42 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       ]
     : [];
 
-  const sidebarContent = (
+  const renderSidebarContent = (collapsed: boolean) => (
     <div className="flex flex-col h-full">
       {/* Brand */}
-      <div className="flex items-center justify-between px-2 py-1.5">
+      <div
+        className={`flex items-center py-1.5 ${
+          collapsed ? "justify-center px-0" : "justify-between px-2"
+        }`}
+      >
         <Link
           href="/"
-          className="flex items-center gap-3 outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60 rounded-xl"
+          title={APP_NAME}
+          className="flex items-center gap-3 outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60 rounded-xl min-w-0"
         >
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-blue-600/30 ring-1 ring-white/15">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-blue-600/30 ring-1 ring-white/15 shrink-0">
             <MapPin className="w-4 h-4" />
           </div>
-          <div>
-            <div className="font-display font-extrabold text-[15px] text-white leading-tight tracking-tight">
-              {APP_NAME}
+          {!collapsed && (
+            <div className="min-w-0">
+              <div className="font-display font-extrabold text-[15px] text-white leading-tight tracking-tight truncate">
+                {APP_NAME}
+              </div>
+              <div className="text-[11px] text-slate-400 truncate">Prospecção B2B</div>
             </div>
-            <div className="text-[11px] text-slate-400">Prospecção B2B</div>
-          </div>
+          )}
         </Link>
+        {!collapsed && (
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            title="Recolher menu lateral"
+            aria-label="Recolher menu lateral"
+            className="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition shrink-0"
+          >
+            <PanelLeftClose className="w-4 h-4" />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
@@ -216,22 +250,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </button>
       </div>
 
+      {collapsed && (
+        <button
+          type="button"
+          onClick={toggleSidebar}
+          title="Expandir menu lateral"
+          aria-label="Expandir menu lateral"
+          className="hidden lg:inline-flex items-center justify-center w-9 h-9 mx-auto mt-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition"
+        >
+          <PanelLeftOpen className="w-4 h-4" />
+        </button>
+      )}
+
       {/* Navegação */}
-      <div className="mt-7 space-y-6 flex-1">
+      <div className="mt-6 space-y-6 flex-1 overflow-y-auto overflow-x-hidden">
         <div>
-          <div className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
-            Menu
-          </div>
+          {!collapsed && (
+            <div className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
+              Menu
+            </div>
+          )}
           <nav className="space-y-1">
             {mainNav.map((item) => {
               const Icon = item.icon;
               const active = pathname === item.href;
+              const badgeNum = "badge" in item ? Number(item.badge || 0) : 0;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  title={collapsed ? item.label : undefined}
                   onClick={() => setMobileOpen(false)}
-                  className={`flex items-center gap-2.5 h-10 px-3 rounded-xl text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60 transition ${
+                  className={`relative flex items-center h-10 rounded-xl text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60 transition ${
+                    collapsed ? "justify-center px-0" : "gap-2.5 px-3"
+                  } ${
                     active
                       ? "bg-blue-600 text-white shadow-md shadow-blue-600/25"
                       : "text-slate-300 hover:bg-white/[0.06] hover:text-white"
@@ -242,12 +294,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       active ? "text-white" : "text-slate-400"
                     }`}
                   />
-                  <span className="flex-1 truncate">{item.label}</span>
-                  {"badge" in item && Number(item.badge) > 0 && (
-                    <span className="px-1.5 py-0.5 min-w-[20px] text-center rounded-full bg-emerald-500 text-white text-[10px] font-bold leading-none">
-                      {item.badge}
-                    </span>
-                  )}
+                  {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
+                  {badgeNum > 0 &&
+                    (collapsed ? (
+                      <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-emerald-500 text-white text-[9px] font-bold flex items-center justify-center leading-none">
+                        {badgeNum}
+                      </span>
+                    ) : (
+                      <span className="px-1.5 py-0.5 min-w-[20px] text-center rounded-full bg-emerald-500 text-white text-[10px] font-bold leading-none">
+                        {badgeNum}
+                      </span>
+                    ))}
                 </Link>
               );
             })}
@@ -256,9 +313,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {sysNav.length > 0 && (
           <div>
-            <div className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
-              Administração
-            </div>
+            {!collapsed && (
+              <div className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
+                Administração
+              </div>
+            )}
             <nav className="space-y-1">
               {sysNav.map((item) => {
                 const Icon = item.icon;
@@ -267,8 +326,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     key={item.href}
                     href={item.href}
+                    title={collapsed ? item.label : undefined}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-2.5 h-10 px-3 rounded-xl text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60 transition ${
+                    className={`flex items-center h-10 rounded-xl text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60 transition ${
+                      collapsed ? "justify-center px-0" : "gap-2.5 px-3"
+                    } ${
                       active
                         ? "bg-blue-600 text-white shadow-md shadow-blue-600/25"
                         : "text-slate-300 hover:bg-white/[0.06] hover:text-white"
@@ -279,7 +341,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         active ? "text-white" : "text-slate-400"
                       }`}
                     />
-                    {item.label}
+                    {!collapsed && <span className="truncate">{item.label}</span>}
                   </Link>
                 );
               })}
@@ -290,25 +352,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Perfil do usuário no rodapé */}
       <div className="pt-4 mt-4 border-t border-white/10 space-y-2.5">
-        <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white/[0.05] border border-white/10">
+        <div
+          title={collapsed ? displayName : undefined}
+          className={`flex items-center rounded-xl bg-white/[0.05] border border-white/10 ${
+            collapsed ? "justify-center p-1.5" : "gap-2.5 p-2.5"
+          }`}
+        >
           <div className="w-9 h-9 rounded-lg bg-blue-500/20 border border-blue-400/30 text-blue-300 font-display font-extrabold text-xs flex items-center justify-center shrink-0">
             {initials}
           </div>
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-bold text-white truncate">{displayName}</div>
-            <div className="text-[11px] text-slate-400">
-              {isAdmin ? "Administrador" : `Cliente · ${user.plan || "Starter"}`}
+          {!collapsed && (
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-bold text-white truncate">{displayName}</div>
+              <div className="text-[11px] text-slate-400 truncate">
+                {isAdmin ? "Administrador" : `Cliente · ${user.plan || "Starter"}`}
+              </div>
             </div>
-          </div>
+          )}
         </div>
         {user.auth_enabled && (
           <button
             type="button"
             onClick={logout}
+            title="Sair da conta"
             className="w-full h-9 rounded-xl border border-white/10 bg-white/[0.03] hover:bg-red-500/15 hover:border-red-400/30 hover:text-red-300 text-slate-300 text-xs font-semibold flex items-center justify-center gap-1.5 outline-none focus-visible:ring-2 focus-visible:ring-red-400/60 transition"
           >
-            <LogOut className="w-3.5 h-3.5" />
-            Sair da conta
+            <LogOut className="w-3.5 h-3.5 shrink-0" />
+            {!collapsed && <span>Sair da conta</span>}
           </button>
         )}
       </div>
@@ -317,9 +387,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex bg-[#f4f6fb]">
-      {/* Desktop Sidebar — Deep Slate Navy */}
-      <aside className="hidden lg:block w-[236px] xl:w-[256px] shrink-0 sticky top-0 h-screen bg-[#0f172a] border-r border-slate-800 p-4">
-        {sidebarContent}
+      {/* Desktop Sidebar — Deep Slate Navy (recolhível com animação suave) */}
+      <aside
+        className={`hidden lg:block shrink-0 sticky top-0 h-screen bg-[#0f172a] border-r border-slate-800 transition-[width,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          sidebarCollapsed ? "w-[74px] p-2.5" : "w-[236px] xl:w-[256px] p-4"
+        }`}
+      >
+        {renderSidebarContent(sidebarCollapsed)}
       </aside>
 
       {/* Mobile Drawer */}
@@ -330,7 +404,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => setMobileOpen(false)}
           />
           <aside className="relative z-50 w-[270px] max-w-[85vw] h-full bg-[#0f172a] p-4 shadow-2xl border-r border-slate-800">
-            {sidebarContent}
+            {renderSidebarContent(false)}
           </aside>
         </div>
       )}
