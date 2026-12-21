@@ -106,8 +106,9 @@ function WhatsAppInner() {
   const searchParams = useSearchParams();
   const initialJob = searchParams.get("job") || "";
 
-  // Painel expansível de Oferta & IA
+  // Painel expansível de Oferta & IA + Guia de segurança
   const [showAiDrawer, setShowAiDrawer] = useState(false);
+  const [showSafetyGuide, setShowSafetyGuide] = useState(false);
 
   // Status & QR Code Evolution
   const [status, setStatus] = useState<EvoStatus | null>(null);
@@ -710,6 +711,13 @@ function WhatsAppInner() {
     setDispatching(false);
   }
 
+  const sentTodayCount = useMemo(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    return Object.values(sentHistory).filter((rec) =>
+      String(rec.sent_at || "").startsWith(today)
+    ).length;
+  }, [sentHistory]);
+
   const activeLead = useMemo(() => {
     if (focusedIdx !== null) {
       const found = phoneLeads.find((x) => x.idx === focusedIdx);
@@ -761,6 +769,22 @@ function WhatsAppInner() {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={() => setShowSafetyGuide((v) => !v)}
+              className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border text-xs font-semibold transition ${
+                showSafetyGuide
+                  ? "bg-emerald-50 border-emerald-300 text-emerald-700"
+                  : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+              Proteção da conta
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform ${showSafetyGuide ? "rotate-180" : ""}`}
+              />
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 refreshStatus();
                 refreshAiStatus();
@@ -794,6 +818,53 @@ function WhatsAppInner() {
             )}
           </div>
         </div>
+
+        {/* Guia de boas práticas (sempre visível antes de conectar ou ao clicar em "Proteção da conta") */}
+        {(showSafetyGuide || (status && !status.conectado)) && (
+          <div className="px-5 py-4 bg-emerald-50/40 border-t border-slate-100 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                Boas práticas para manter sua conta WhatsApp segura
+              </div>
+              <span className="text-[11px] font-medium text-emerald-700">
+                Cadência segura ativada por padrão
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-[11px]">
+              {[
+                {
+                  title: "1. Número dedicado",
+                  desc: "Use um WhatsApp comercial separado — evite conectar seu número pessoal principal.",
+                },
+                {
+                  title: "2. Volume gradual",
+                  desc: "Envie para 10 a 15 novos contatos por dia e responda quem interagir com você.",
+                },
+                {
+                  title: "3. Valide antes",
+                  desc: "Clique em Validar WhatsApp para evitar envios a telefones fixos ou inexistentes.",
+                },
+                {
+                  title: "4. Mensagem única",
+                  desc: "Mantenha a IA ligada e evite links ou textões genéricos logo na primeira mensagem.",
+                },
+                {
+                  title: "5. Respeite Opt-out",
+                  desc: "Se alguém não tiver interesse, bloqueie no chat/CRM para nunca mais abordar.",
+                },
+              ].map((tip) => (
+                <div
+                  key={tip.title}
+                  className="rounded-xl bg-white border border-slate-200/80 p-2.5 space-y-0.5"
+                >
+                  <div className="font-bold text-slate-800">{tip.title}</div>
+                  <p className="text-slate-500 leading-snug">{tip.desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Mensagens de status / QR Code */}
         {connMsg && (
@@ -1533,14 +1604,46 @@ function WhatsAppInner() {
                   </div>
                 </div>
 
+                {/* Termômetro diário de proteção */}
+                <div className="rounded-lg bg-white border border-slate-200/80 px-3 py-2 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-semibold text-slate-600">
+                      Novos contatos disparados hoje
+                    </span>
+                    <span
+                      className={`font-mono font-bold ${
+                        sentTodayCount > 15
+                          ? "text-red-600"
+                          : sentTodayCount > 10
+                          ? "text-amber-600"
+                          : "text-emerald-700"
+                      }`}
+                    >
+                      {sentTodayCount} / 15 recomendados
+                    </span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      style={{ width: `${Math.min(100, Math.round((sentTodayCount / 15) * 100))}%` }}
+                      className={`h-full rounded-full transition-all ${
+                        sentTodayCount > 15
+                          ? "bg-red-500"
+                          : sentTodayCount > 10
+                          ? "bg-amber-500"
+                          : "bg-emerald-500"
+                      }`}
+                    />
+                  </div>
+                </div>
+
                 <p className="text-[11px] text-slate-600 leading-relaxed">
-                  Para proteger seu WhatsApp contra restrições, os envios simulam digitação humana e respeitam intervalos e pausas automáticas. Recomendado iniciar com{" "}
-                  <strong className="text-slate-800">15 a 20 novos contatos por dia</strong>.
+                  Para proteger seu WhatsApp contra restrições, os envios simulam digitação humana e respeitam intervalos e pausas automáticas. Recomendado enviar para{" "}
+                  <strong className="text-slate-800">10 a 15 novos contatos por dia</strong>.
                 </p>
 
-                {selectedIdx.size > 20 && (
+                {selectedIdx.size > 15 && (
                   <div className="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed">
-                    <strong>Dica de segurança:</strong> você selecionou <strong>{selectedIdx.size}</strong> empresas. Para contas novas ou recém-recuperadas, prefira lotes menores (até 20 por dia).
+                    <strong>Dica de segurança:</strong> você selecionou <strong>{selectedIdx.size}</strong> empresas. Para proteger a conta, prefira enviar de <strong>10 a 15 novos contatos por dia</strong>.
                   </div>
                 )}
 
