@@ -15,6 +15,7 @@ import {
   Smile,
   Sparkles,
   Target,
+  User,
   Zap,
 } from "lucide-react";
 
@@ -360,6 +361,7 @@ const TONES: {
 ];
 
 export default function AgenteIaPage() {
+  const [senderType, setSenderType] = useState<"company" | "freelancer">("company");
   const [companyName, setCompanyName] = useState("");
   const [businessArea, setBusinessArea] = useState("");
   const [differential, setDifferential] = useState("");
@@ -375,6 +377,9 @@ export default function AgenteIaPage() {
       const raw = localStorage.getItem("ml-evo-cfg");
       if (raw) {
         const parsed = JSON.parse(raw);
+        if (parsed.senderType === "freelancer" || parsed.senderType === "company") {
+          setSenderType(parsed.senderType);
+        }
         if (parsed.companyName) setCompanyName(parsed.companyName);
         if (parsed.businessArea) setBusinessArea(parsed.businessArea);
         if (parsed.differential) setDifferential(parsed.differential);
@@ -385,9 +390,25 @@ export default function AgenteIaPage() {
     } catch {}
   }, []);
 
-  function buildFullOffer(cName: string, area: string, rawOffer: string, diff: string): string {
+  function buildFullOffer(
+    sType: "company" | "freelancer",
+    cName: string,
+    area: string,
+    rawOffer: string,
+    diff: string
+  ): string {
     const parts: string[] = [];
-    if (cName.trim()) parts.push(`Empresa/Profissional: ${cName.trim()}.`);
+    if (sType === "freelancer") {
+      parts.push(
+        cName.trim()
+          ? `Quem envia: profissional autônomo/freelancer chamado(a) ${cName.trim()} (escreva SEMPRE em 1ª pessoa do singular: "eu", "trabalho", "ajudo", nunca diga "nós" ou "da empresa").`
+          : `Quem envia: profissional autônomo/freelancer (escreva SEMPRE em 1ª pessoa do singular: "eu", "trabalho", "ajudo", nunca diga "nós" ou "da empresa").`
+      );
+    } else if (cName.trim()) {
+      parts.push(
+        `Quem envia: empresa/equipe chamada ${cName.trim()} (escreva em 1ª pessoa do plural: "nós", "atuamos", "trabalhamos").`
+      );
+    }
     if (area.trim()) parts.push(`Ramo/Profissão: ${area.trim()}.`);
     parts.push(`O que oferece: ${rawOffer.trim() || DEFAULT_PRESET.text}`);
     if (diff.trim()) parts.push(`Diferenciais/Detalhes para a IA: ${diff.trim()}.`);
@@ -404,12 +425,13 @@ export default function AgenteIaPage() {
         "ml-evo-cfg",
         JSON.stringify({
           ...cur,
+          senderType,
           companyName: companyName.trim(),
           businessArea: businessArea.trim(),
           differential: differential.trim(),
           presetId: selectedPresetId,
           offerRaw: offerClean,
-          offer: buildFullOffer(companyName, businessArea, offerClean, differential),
+          offer: buildFullOffer(senderType, companyName, businessArea, offerClean, differential),
           tone,
         })
       );
@@ -464,16 +486,27 @@ export default function AgenteIaPage() {
     const cleanOffer = (offer || DEFAULT_PRESET.text).trim();
     const shortOffer = cleanOffer.length > 150 ? `${cleanOffer.slice(0, 147)}…` : cleanOffer;
     const leadName = matchedPreset.sampleLead.name;
-    const introWho = companyName.trim() ? ` Aqui é da ${companyName.trim()}.` : "";
+    const isFree = senderType === "freelancer";
+    const introWho = companyName.trim()
+      ? isFree
+        ? ` Aqui é ${companyName.trim()}.`
+        : ` Aqui é da ${companyName.trim()}.`
+      : "";
 
     if (tone === "direto") {
-      return `Olá, equipe da ${leadName}!${introWho} Vi a atuação de vocês na região e trabalhamos com ${shortOffer.toLowerCase()} Posso te enviar uma apresentação objetiva em 1 minuto, sem compromisso?`;
+      return isFree
+        ? `Olá, equipe da ${leadName}!${introWho} Vi a atuação de vocês na região e trabalho com ${shortOffer.toLowerCase()} Posso te enviar uma apresentação objetiva em 1 minuto, sem compromisso?`
+        : `Olá, equipe da ${leadName}!${introWho} Vi a atuação de vocês na região e trabalhamos com ${shortOffer.toLowerCase()} Posso te enviar uma apresentação objetiva em 1 minuto, sem compromisso?`;
     }
     if (tone === "amigavel") {
-      return `Oi pessoal da ${leadName}, tudo bem? 😊${introWho} Estava conhecendo o trabalho de vocês por aqui e parabéns pela reputação! Nós ajudamos empresas da região com ${shortOffer.toLowerCase()} Se fizer sentido, posso te mandar uma ideia rápida?`;
+      return isFree
+        ? `Oi pessoal da ${leadName}, tudo bem? 😊${introWho} Estava conhecendo o trabalho de vocês por aqui e parabéns pela reputação! Eu ajudo empresas da região com ${shortOffer.toLowerCase()} Se fizer sentido, posso te mandar uma ideia rápida?`
+        : `Oi pessoal da ${leadName}, tudo bem? 😊${introWho} Estava conhecendo o trabalho de vocês por aqui e parabéns pela reputação! Nós ajudamos empresas da região com ${shortOffer.toLowerCase()} Se fizer sentido, posso te mandar uma ideia rápida?`;
     }
-    return `Olá, equipe da ${leadName}! Tudo bem?${introWho} Vi a excelente reputação de vocês no Google Maps e acredito que podemos agregar bastante ao momento da empresa. Atuamos com ${shortOffer.toLowerCase()} Faz sentido te enviar um resumo rápido de como trabalhamos, sem compromisso?`;
-  }, [offer, tone, companyName, matchedPreset]);
+    return isFree
+      ? `Olá, equipe da ${leadName}! Tudo bem?${introWho} Vi a excelente reputação de vocês no Google Maps e acredito que posso agregar bastante ao momento da empresa. Trabalho com ${shortOffer.toLowerCase()} Faz sentido te enviar um resumo rápido do meu trabalho, sem compromisso?`
+      : `Olá, equipe da ${leadName}! Tudo bem?${introWho} Vi a excelente reputação de vocês no Google Maps e acredito que podemos agregar bastante ao momento da empresa. Atuamos com ${shortOffer.toLowerCase()} Faz sentido te enviar um resumo rápido de como trabalhamos, sem compromisso?`;
+  }, [offer, tone, companyName, senderType, matchedPreset]);
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_390px] gap-5 items-start">
@@ -553,17 +586,91 @@ export default function AgenteIaPage() {
             </div>
           )}
 
+          {/* Como você atua: Autônomo/Freelancer ou Empresa */}
+          <div className="space-y-2">
+            <span className="block text-xs font-bold text-slate-800">
+              Como você atua?
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setSenderType("freelancer")}
+                className={`flex items-center gap-3 p-3 rounded-xl border text-left transition ${
+                  senderType === "freelancer"
+                    ? "bg-violet-50/70 border-violet-500 ring-2 ring-violet-500/15"
+                    : "bg-slate-50/60 border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                <div
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                    senderType === "freelancer"
+                      ? "bg-violet-600 text-white"
+                      : "bg-white border border-slate-200 text-slate-500"
+                  }`}
+                >
+                  <User className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-slate-900">
+                    Autônomo / Freelancer
+                  </div>
+                  <div className="text-[11px] text-slate-500 truncate">
+                    Fala em 1ª pessoa (&ldquo;Eu trabalho com…&rdquo;)
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSenderType("company")}
+                className={`flex items-center gap-3 p-3 rounded-xl border text-left transition ${
+                  senderType === "company"
+                    ? "bg-violet-50/70 border-violet-500 ring-2 ring-violet-500/15"
+                    : "bg-slate-50/60 border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                <div
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                    senderType === "company"
+                      ? "bg-violet-600 text-white"
+                      : "bg-white border border-slate-200 text-slate-500"
+                  }`}
+                >
+                  <Building2 className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-slate-900">
+                    Empresa / Agência / Escritório
+                  </div>
+                  <div className="text-[11px] text-slate-500 truncate">
+                    Fala como equipe (&ldquo;Atuamos com…&rdquo;)
+                  </div>
+                </div>
+              </button>
+            </div>
+          </div>
+
           {/* Identidade do Negócio */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <label className="block space-y-1.5">
               <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                <Building2 className="w-3.5 h-3.5 text-violet-600" />
-                Sua empresa ou nome profissional
+                {senderType === "freelancer" ? (
+                  <User className="w-3.5 h-3.5 text-violet-600" />
+                ) : (
+                  <Building2 className="w-3.5 h-3.5 text-violet-600" />
+                )}
+                {senderType === "freelancer"
+                  ? "Seu nome (como quer se apresentar)"
+                  : "Nome da sua empresa"}
               </span>
               <input
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
-                placeholder="Ex.: Construtora Silva, Dr. Marcos Advogados…"
+                placeholder={
+                  senderType === "freelancer"
+                    ? "Ex.: Ciro Gomes, Dr. Marcos, Ana Paula…"
+                    : "Ex.: Construtora Silva, Agência Prime…"
+                }
                 className="w-full h-10 px-3.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-violet-600 text-xs text-slate-900 outline-none transition"
               />
             </label>
