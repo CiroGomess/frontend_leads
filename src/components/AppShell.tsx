@@ -11,6 +11,7 @@ import {
   Home,
   Kanban,
   LogOut,
+  Mail,
   Map,
   MapPin,
   Menu,
@@ -24,9 +25,17 @@ import {
   Settings,
   Sun,
   Users,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { APP_NAME, apiFetch } from "@/lib/api";
+import {
+  isMessageSoundMuted,
+  playMessageNotificationSound,
+  setMessageSoundMuted,
+  subscribeMessageSoundChange,
+} from "@/lib/notificationSound";
 import { useAuth } from "@/context/AuthContext";
 
 const PAGE_HEADERS: Record<string, { title: string; sub: string }> = {
@@ -50,6 +59,10 @@ const PAGE_HEADERS: Record<string, { title: string; sub: string }> = {
     title: "WhatsApp",
     sub: "Conecte seu WhatsApp via QR Code, analise empresas com IA e envie abordagens personalizadas.",
   },
+  "/email": {
+    title: "Disparo de E-mail",
+    sub: "Personalize e-mails HTML responsivos com IA (Web e Mobile) e acompanhe envios junto com o WhatsApp.",
+  },
   "/conversas": {
     title: "Conversas WhatsApp",
     sub: "Acompanhe os leads disparados e responda os clientes diretamente por dentro do sistema.",
@@ -57,6 +70,10 @@ const PAGE_HEADERS: Record<string, { title: string; sub: string }> = {
   "/crm": {
     title: "Funil CRM",
     sub: "Gerencie negociações em Kanban, acompanhe follow-ups (+24h) e valores em negociação.",
+  },
+  "/agenda": {
+    title: "Agenda",
+    sub: "Acompanhe compromissos, retornos e lembretes comerciais em calendário mensal, semanal ou lista.",
   },
   "/agente-ia": {
     title: "Agente IA",
@@ -72,31 +89,13 @@ const PAGE_HEADERS: Record<string, { title: string; sub: string }> = {
   },
 };
 
-function playNotificationBeep() {
-  try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(880, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(1174, ctx.currentTime + 0.12);
-    gain.gain.setValueAtTime(0.06, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.26);
-  } catch {}
-}
-
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, loading, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
+  const [msgSoundMuted, setMsgSoundMutedState] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [taskAlertCount, setTaskAlertCount] = useState(0);
   const prevUnread = useRef<number | null>(null);
@@ -110,8 +109,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (localStorage.getItem("ml-sidebar-collapsed") === "1") {
         setSidebarCollapsed(true);
       }
+      setMsgSoundMutedState(isMessageSoundMuted());
     } catch {}
+    return subscribeMessageSoundChange((muted) => setMsgSoundMutedState(muted));
   }, []);
+
+  function toggleMessageSound() {
+    const nextMuted = !msgSoundMuted;
+    setMsgSoundMutedState(nextMuted);
+    setMessageSoundMuted(nextMuted);
+    if (!nextMuted) {
+      playMessageNotificationSound({ force: true });
+    }
+  }
 
   function toggleSidebar() {
     setSidebarCollapsed((prev) => {
@@ -142,8 +152,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         .then((res) => {
           if (!active) return;
           const cnt = Number(res?.count || 0);
-          if (prevUnread.current !== null && cnt > prevUnread.current && pathname !== "/conversas") {
-            playNotificationBeep();
+          if (prevUnread.current !== null && cnt > prevUnread.current) {
+            playMessageNotificationSound();
           }
           prevUnread.current = cnt;
           setUnreadCount(cnt);
@@ -191,8 +201,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/mapa", label: "Mapa de Empresas", icon: Map },
     { href: "/analises", label: "Análises", icon: BarChart3 },
     { href: "/whatsapp", label: "WhatsApp", icon: MessageCircle },
+    { href: "/email", label: "E-mail", icon: Mail },
     { href: "/conversas", label: "Conversas", icon: MessagesSquare, badge: unreadCount },
-    { href: "/crm", label: "Funil CRM", icon: Kanban, badge: taskAlertCount },
+    { href: "/crm", label: "Funil CRM", icon: Kanban },
+    { href: "/agenda", label: "Agenda", icon: CalendarClock, badge: taskAlertCount },
     { href: "/agente-ia", label: "Agente IA", icon: Bot },
   ];
 
@@ -439,7 +451,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="flex items-center gap-2 shrink-0">
               {taskAlertCount > 0 && (
                 <Link
-                  href="/crm?tab=agenda"
+                  href="/agenda"
                   title="Você tem tarefas/lembretes para hoje ou atrasados"
                   className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-amber-400/40 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-xs font-semibold transition"
                 >
@@ -448,6 +460,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <span>{taskAlertCount}</span>
                 </Link>
               )}
+
+              <button
+                type="button"
+                onClick={toggleMessageSound}
+                title={
+                  msgSoundMuted
+                    ? "Som de novas mensagens desativado — clique para ativar"
+                    : "Som de novas mensagens ativado — clique para silenciar"
+                }
+                aria-label={
+                  msgSoundMuted
+                    ? "Ativar som de novas mensagens"
+                    : "Desativar som de novas mensagens"
+                }
+                className={`inline-flex items-center justify-center gap-1.5 h-10 px-2.5 sm:px-3 rounded-xl border text-xs font-semibold transition ${
+                  msgSoundMuted
+                    ? "border-red-400/30 bg-red-500/15 hover:bg-red-500/25 text-red-200"
+                    : "border-white/10 bg-white/5 hover:bg-white/15 text-slate-200"
+                }`}
+              >
+                {msgSoundMuted ? (
+                  <VolumeX className="w-4 h-4 text-red-300 shrink-0" />
+                ) : (
+                  <Volume2 className="w-4 h-4 text-emerald-300 shrink-0" />
+                )}
+                <span className="hidden xl:inline">
+                  {msgSoundMuted ? "Som off" : "Som msgs"}
+                </span>
+              </button>
 
               <button
                 type="button"

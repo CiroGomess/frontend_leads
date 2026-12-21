@@ -15,6 +15,7 @@ import {
   Layers,
   Loader2,
   Lock,
+  Mail,
   MessageCircle,
   Phone,
   Power,
@@ -143,6 +144,12 @@ function WhatsAppInner() {
   const [checkingWa, setCheckingWa] = useState(false);
   const [selectedNiche, setSelectedNiche] = useState("__all__");
   const [sentHistory, setSentHistory] = useState<Record<string, SentRecord>>({});
+  const [emailSentByPhone, setEmailSentByPhone] = useState<
+    Record<string, { email: string; subject: string; sent_at: string }>
+  >({});
+  const [emailSentByAddr, setEmailSentByAddr] = useState<
+    Record<string, { email: string; subject: string; sent_at: string }>
+  >({});
   const [selectedIdx, setSelectedIdx] = useState<Set<number>>(new Set());
   const [runInBackground, setRunInBackground] = useState(true);
   const [bgCampaigns, setBgCampaigns] = useState<BgCampaign[]>([]);
@@ -230,8 +237,22 @@ function WhatsAppInner() {
 
   async function refreshSentHistory() {
     try {
-      const res = await apiFetch<{ sent: Record<string, SentRecord> }>("/api/v1/whatsapp/sent");
+      const [res, emRes] = await Promise.all([
+        apiFetch<{ sent: Record<string, SentRecord> }>("/api/v1/whatsapp/sent"),
+        apiFetch<{
+          items?: { email: string; phone_digits: string; subject: string; sent_at: string }[];
+        }>("/api/v1/email/sent").catch(() => ({ items: [] })),
+      ]);
       setSentHistory(res?.sent || {});
+      const byPhone: Record<string, { email: string; subject: string; sent_at: string }> = {};
+      const byAddr: Record<string, { email: string; subject: string; sent_at: string }> = {};
+      for (const it of emRes?.items || []) {
+        const rec = { email: it.email, subject: it.subject || "", sent_at: it.sent_at || "" };
+        if (it.phone_digits) byPhone[it.phone_digits] = rec;
+        if (it.email) byAddr[it.email.toLowerCase()] = rec;
+      }
+      setEmailSentByPhone(byPhone);
+      setEmailSentByAddr(byAddr);
     } catch {}
   }
 
@@ -1247,8 +1268,15 @@ function WhatsAppInner() {
             </div>
           ) : (
             <div className="max-h-[540px] overflow-y-auto divide-y divide-slate-100">
-              {phoneLeads.map(({ idx, row, sentInfo, scoreInfo, waValid }) => {
+              {phoneLeads.map(({ idx, row, digits, sentInfo, scoreInfo, waValid }) => {
                 const isAlreadySent = Boolean(sentInfo);
+                const firstEmail = (row.emails || "")
+                  .split(/[\s,;]+/)
+                  .map((s) => s.trim().toLowerCase())
+                  .find((s) => s.includes("@"));
+                const emailSentInfo =
+                  (digits ? emailSentByPhone[digits] : undefined) ||
+                  (firstEmail ? emailSentByAddr[firstEmail] : undefined);
                 const checked = !isAlreadySent && selectedIdx.has(idx);
                 const st = sendMap[idx];
                 const hasAi = Boolean(aiMap[idx]);
@@ -1300,6 +1328,15 @@ function WhatsAppInner() {
                             >
                               <CheckCircle2 className="w-2.5 h-2.5" />
                               Já enviado
+                            </span>
+                          )}
+                          {emailSentInfo && (
+                            <span
+                              title={`E-mail enviado para ${emailSentInfo.email}${emailSentInfo.subject ? ` · Assunto: ${emailSentInfo.subject}` : ""}`}
+                              className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[10px] font-semibold"
+                            >
+                              <Mail className="w-2.5 h-2.5" />
+                              E-mail enviado
                             </span>
                           )}
                           {!(row.website || "").trim() && (

@@ -116,12 +116,8 @@ function defaultTomorrow14(): string {
 function CrmInner() {
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab");
-  const [activeView, setActiveView] = useState<"kanban" | "agenda" | "bloqueados">(
-    initialTab === "agenda"
-      ? "agenda"
-      : initialTab === "bloqueados"
-      ? "bloqueados"
-      : "kanban"
+  const [activeView, setActiveView] = useState<"kanban" | "bloqueados">(
+    initialTab === "bloqueados" ? "bloqueados" : "kanban"
   );
 
   const [deals, setDeals] = useState<CrmDeal[]>([]);
@@ -163,8 +159,7 @@ function CrmInner() {
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
-    if (initialTab === "agenda") setActiveView("agenda");
-    else if (initialTab === "bloqueados") setActiveView("bloqueados");
+    if (initialTab === "bloqueados") setActiveView("bloqueados");
   }, [initialTab]);
 
   async function loadAll(silent = false) {
@@ -476,23 +471,6 @@ function CrmInner() {
           </button>
           <button
             type="button"
-            onClick={() => setActiveView("agenda")}
-            className={`inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg text-xs font-semibold transition ${
-              activeView === "agenda"
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            <CalendarClock className="w-3.5 h-3.5" />
-            Agenda / Tarefas
-            {pendingAlert > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold leading-none">
-                {pendingAlert}
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
             onClick={() => setActiveView("bloqueados")}
             className={`inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg text-xs font-semibold transition ${
               activeView === "bloqueados"
@@ -767,17 +745,7 @@ function CrmInner() {
         </>
       )}
 
-      {/* ABA 2: AGENDA / TAREFAS (ESTILO GOOGLE CALENDAR) */}
-      {activeView === "agenda" && (
-        <AgendaCalendar
-          tasks={tasks}
-          onCreateForDate={(dateKey) => openNewTask(undefined, dateKey)}
-          onToggleTask={handleToggleTask}
-          onDeleteTask={handleDeleteTask}
-        />
-      )}
-
-      {/* ABA 3: LISTA DE BLOQUEIO (OPT-OUT / BLACKLIST) */}
+      {/* ABA 2: LISTA DE BLOQUEIO (OPT-OUT / BLACKLIST) */}
       {activeView === "bloqueados" && (
         <section className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-100">

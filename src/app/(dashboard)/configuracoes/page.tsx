@@ -251,6 +251,55 @@ export default function ConfiguracoesPage() {
   const [modelSavedMsg, setModelSavedMsg] = useState("");
   const [modelFilter, setModelFilter] = useState<"all" | "free" | "paid">("all");
 
+  // Controle Admin de E-mail (Resend + Limite diário)
+  const [emailConfigured, setEmailConfigured] = useState(false);
+  const [emailDailyLimit, setEmailDailyLimit] = useState(50);
+  const [emailFromAddr, setEmailFromAddr] = useState("");
+  const [emailSentTodayTotal, setEmailSentTodayTotal] = useState(0);
+  const [savingEmailCfg, setSavingEmailCfg] = useState(false);
+  const [emailCfgSavedMsg, setEmailCfgSavedMsg] = useState("");
+
+  async function loadEmailSettings() {
+    try {
+      const d = await apiFetch<{
+        configured: boolean;
+        daily_limit: number;
+        from_email: string;
+        sent_today_total: number;
+      }>("/api/v1/admin/email-settings");
+      setEmailConfigured(Boolean(d.configured));
+      if (d.daily_limit) setEmailDailyLimit(d.daily_limit);
+      setEmailFromAddr(d.from_email || "");
+      setEmailSentTodayTotal(Number(d.sent_today_total || 0));
+    } catch {}
+  }
+
+  async function handleSaveEmailSettings(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingEmailCfg(true);
+    setEmailCfgSavedMsg("");
+    try {
+      const res = await apiFetch<{ ok: boolean; daily_limit: number; from_email: string }>(
+        "/api/v1/admin/email-settings",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            daily_limit: Number(emailDailyLimit) || 50,
+            from_email: emailFromAddr.trim(),
+          }),
+        }
+      );
+      if (res.daily_limit) setEmailDailyLimit(res.daily_limit);
+      if (res.from_email) setEmailFromAddr(res.from_email);
+      setEmailCfgSavedMsg("Configurações de e-mail salvas no banco!");
+      setTimeout(() => setEmailCfgSavedMsg(""), 3500);
+    } catch (err) {
+      setEmailCfgSavedMsg(err instanceof Error ? err.message : "Erro ao salvar.");
+    } finally {
+      setSavingEmailCfg(false);
+    }
+  }
+
   async function loadAiDashboard() {
     setLoadingAi(true);
     try {
@@ -283,6 +332,7 @@ export default function ConfiguracoesPage() {
       .then((d) => setHealth(d))
       .catch(() => {});
     loadAiDashboard();
+    loadEmailSettings();
   }, [user]);
 
   if (user?.role !== "admin") {
@@ -890,6 +940,96 @@ export default function ConfiguracoesPage() {
           </div>
         </section>
       </div>
+
+      {/* CONTROLE ADMIN DE E-MAIL (RESEND + LIMITE DIÁRIO POR USUÁRIO) */}
+      <section className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center shrink-0">
+              <Mail className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="font-display text-sm font-bold text-slate-900">
+                Disparo de E-mail (Resend) &amp; Limite Diário
+              </h2>
+              <p className="text-xs text-slate-500">
+                Defina o máximo de e-mails por dia permitido para cada usuário e o remetente oficial.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+                emailConfigured
+                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                  : "bg-amber-50 text-amber-800 border border-amber-200"
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  emailConfigured ? "bg-emerald-500" : "bg-amber-500"
+                }`}
+              />
+              {emailConfigured ? "Resend conectado" : "RESEND_API_KEY ausente"}
+            </span>
+            <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold">
+              {emailSentTodayTotal} enviados hoje (geral)
+            </span>
+          </div>
+        </div>
+
+        <form onSubmit={handleSaveEmailSettings} className="p-6 space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-slate-700">
+                Limite máximo de e-mails por dia (por usuário)
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={5000}
+                value={emailDailyLimit}
+                onChange={(e) => setEmailDailyLimit(Math.max(1, Number(e.target.value) || 1))}
+                className="w-full h-10 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold text-slate-900 outline-none focus:bg-white focus:border-blue-600"
+              />
+              <span className="block text-[11px] text-slate-500">
+                Trava automática aplicada em envios individuais e campanhas em segundo plano.
+              </span>
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-slate-700">
+                Remetente oficial (From · domínio verificado no Resend)
+              </span>
+              <input
+                type="text"
+                value={emailFromAddr}
+                onChange={(e) => setEmailFromAddr(e.target.value)}
+                placeholder="Ex.: Maps Leads <contato@seudominio.com.br>"
+                className="w-full h-10 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 outline-none focus:bg-white focus:border-blue-600"
+              />
+              <span className="block text-[11px] text-slate-500">
+                Use um domínio verificado na sua conta Resend para máxima entrega na caixa principal.
+              </span>
+            </label>
+          </div>
+
+          <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs font-semibold text-emerald-600">
+              {emailCfgSavedMsg}
+            </span>
+            <button
+              type="submit"
+              disabled={savingEmailCfg}
+              className="inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs disabled:opacity-60 transition"
+            >
+              <Save className="w-3.5 h-3.5" />
+              {savingEmailCfg ? "Salvando…" : "Salvar limite de e-mail"}
+            </button>
+          </div>
+        </form>
+      </section>
     </div>
   );
 }
