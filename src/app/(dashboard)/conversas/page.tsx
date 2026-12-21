@@ -6,8 +6,10 @@ import { useSearchParams } from "next/navigation";
 import {
   ArrowDownToLine,
   ArrowLeft,
+  Ban,
   Bell,
   Bot,
+  CalendarClock,
   Check,
   CheckCheck,
   ChevronDown,
@@ -26,11 +28,13 @@ import {
   Search,
   Send,
   Sparkles,
+  Tag,
   Trash2,
   X,
   Zap,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { CONTACT_TAGS, getTagDef } from "@/lib/tags";
 
 interface ChatItem {
   phone_digits: string;
@@ -43,6 +47,8 @@ interface ChatItem {
   last_from_me: boolean;
   timestamp: number;
   unread_count: number;
+  tags?: string[];
+  blacklisted?: boolean;
 }
 
 interface ChatMessage {
@@ -502,6 +508,15 @@ function ConversasInner() {
   const [crmStageMap, setCrmStageMap] = useState<Record<string, string>>({});
   const [stageMenuOpen, setStageMenuOpen] = useState(false);
 
+  // Etiquetas coloridas, Lembrete e Bloqueio (Opt-out)
+  const [tagFilter, setTagFilter] = useState<string>("");
+  const [tagMenuOpen, setTagMenuOpen] = useState(false);
+  const [taskModalOpen, setTaskModalOpen] = useState(false);
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskDue, setTaskDue] = useState("");
+  const [savingTask, setSavingTask] = useState(false);
+  const [blBusy, setBlBusy] = useState(false);
+
   // Lista de conversas recolhível + alerta de nova mensagem
   const [showChatList, setShowChatList] = useState(true);
   const [incomingAlert, setIncomingAlert] = useState<{
@@ -680,12 +695,95 @@ function ConversasInner() {
     const q = searchQ.trim().toLowerCase();
     return chats.filter((c) => {
       if (tab === "leads" && !c.is_lead) return false;
+      if (tagFilter && !(c.tags || []).includes(tagFilter)) return false;
       if (!q) return true;
-      return `${c.name} ${c.phone_display} ${c.phone_digits} ${c.last_message}`
+      return `${c.name} ${c.phone_display} ${c.phone_digits} ${c.last_message} ${(c.tags || []).join(" ")}`
         .toLowerCase()
         .includes(q);
     });
-  }, [chats, tab, searchQ]);
+  }, [chats, tab, tagFilter, searchQ]);
+
+  async function toggleContactTag(phone: string, tagKey: string, hasTag: boolean) {
+    const action = hasTag ? "remove" : "add";
+    setChats((prev) =>
+      prev.map((c) => {
+        if (c.phone_digits !== phone) return c;
+        const cur = c.tags || [];
+        const next = hasTag ? cur.filter((t) => t !== tagKey) : Array.from(new Set([...cur, tagKey]));
+        return { ...c, tags: next };
+      })
+    );
+    try {
+      await apiFetch("/api/v1/crm/tags", {
+        method: "POST",
+        body: JSON.stringify({ phone, tag: tagKey, action }),
+      });
+    } catch {
+      loadChats(true);
+    }
+  }
+
+  function openReminderForActive() {
+    if (!activeChat) return;
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    d.setHours(14, 0, 0, 0);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    setTaskDue(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T14:00`);
+    setTaskTitle(`Retornar para ${activeChat.name}`);
+    setTaskModalOpen(true);
+  }
+
+  async function handleSaveReminder(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeChat || !taskTitle.trim() || !taskDue) return;
+    setSavingTask(true);
+    try {
+      await apiFetch("/api/v1/crm/tasks", {
+        method: "POST",
+        body: JSON.stringify({
+          phone: activeChat.phone_digits,
+          lead_name: activeChat.name,
+          title: taskTitle.trim(),
+          due_at: taskDue,
+        }),
+      });
+      setTaskModalOpen(false);
+    } finally {
+      setSavingTask(false);
+    }
+  }
+
+  async function toggleBlacklistActive() {
+    if (!activeChat || blBusy) return;
+    setBlBusy(true);
+    const isBl = Boolean(activeChat.blacklisted);
+    try {
+      if (isBl) {
+        await apiFetch(
+          `/api/v1/whatsapp/blacklist?phone=${encodeURIComponent(activeChat.phone_digits)}`,
+          { method: "DELETE" }
+        );
+      } else {
+        await apiFetch("/api/v1/whatsapp/blacklist", {
+          method: "POST",
+          body: JSON.stringify({
+            phone: activeChat.phone_digits,
+            contact_name: activeChat.name,
+            reason: "Opt-out / Sem interesse (bloqueado no chat)",
+          }),
+        });
+      }
+      setChats((prev) =>
+        prev.map((c) =>
+          c.phone_digits === activeChat.phone_digits ? { ...c, blacklisted: !isBl } : c
+        )
+      );
+      loadCrmStages();
+    } finally {
+      setBlBusy(false);
+    }
+  }
 
   const activeChat = useMemo(
     () => chats.find((c) => c.phone_digits === activePhone) || null,
@@ -964,6 +1062,36 @@ function ConversasInner() {
                 className="bg-transparent text-xs text-slate-900 placeholder:text-slate-400 outline-none w-full"
               />
             </div>
+
+            {/* Filtro rápido por Etiquetas coloridas */}
+            <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+              <button
+                type="button"
+                onClick={() => setTagFilter("")}
+                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 transition ${
+                  !tagFilter
+                    ? "bg-blue-600 text-white border-blue-600"
+                    : "bg-slate-50 text-slate-500 border-slate-200 hover:text-slate-800"
+                }`}
+              >
+                Todas
+              </button>
+              {CONTACT_TAGS.map((tg) => (
+                <button
+                  key={tg.key}
+                  type="button"
+                  onClick={() => setTagFilter((cur) => (cur === tg.key ? "" : tg.key))}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 transition ${
+                    tagFilter === tg.key
+                      ? "bg-blue-600 text-white border-blue-600"
+                      : `${tg.pillCls} opacity-85 hover:opacity-100`
+                  }`}
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${tagFilter === tg.key ? "bg-white" : tg.dotCls}`} />
+                  {tg.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
@@ -1031,6 +1159,11 @@ function ConversasInner() {
                             Lead
                           </span>
                         )}
+                        {c.blacklisted && (
+                          <span className="px-1.5 py-0.2 rounded bg-red-50 text-red-700 text-[9px] font-bold uppercase tracking-wide shrink-0">
+                            Opt-out
+                          </span>
+                        )}
                         {clientReplied && (
                           <span className="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 text-[9px] font-bold uppercase tracking-wide shrink-0">
                             Respondeu
@@ -1041,6 +1174,22 @@ function ConversasInner() {
                           {c.last_message || c.phone_display}
                         </span>
                       </div>
+                      {c.tags && c.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-1.5">
+                          {c.tags.map((tk) => {
+                            const def = getTagDef(tk);
+                            return (
+                              <span
+                                key={tk}
+                                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[9px] font-semibold ${def.pillCls}`}
+                              >
+                                <span className={`w-1 h-1 rounded-full ${def.dotCls}`} />
+                                {def.label}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
 
                     {c.unread_count > 0 && (
@@ -1209,6 +1358,86 @@ function ConversasInner() {
                       </div>
                     );
                   })()}
+                  {/* Etiquetas coloridas do contato */}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setTagMenuOpen((v) => !v)}
+                      onBlur={() => setTimeout(() => setTagMenuOpen(false), 180)}
+                      title="Gerenciar etiquetas coloridas"
+                      className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border text-xs font-semibold transition ${
+                        (activeChat.tags || []).length > 0
+                          ? "bg-blue-50 border-blue-200 text-blue-700"
+                          : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      <Tag className="w-3.5 h-3.5" />
+                      {(activeChat.tags || []).length > 0 && (
+                        <span>{(activeChat.tags || []).length}</span>
+                      )}
+                    </button>
+                    {tagMenuOpen && (
+                      <div className="absolute right-0 mt-1.5 w-56 rounded-2xl bg-white border border-slate-200 shadow-xl py-1.5 z-40">
+                        <div className="px-3 py-1.5 border-b border-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Etiquetas da conversa
+                        </div>
+                        <div className="p-1 space-y-0.5">
+                          {CONTACT_TAGS.map((tg) => {
+                            const has = (activeChat.tags || []).includes(tg.key);
+                            return (
+                              <button
+                                key={tg.key}
+                                type="button"
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  toggleContactTag(activeChat.phone_digits, tg.key, has);
+                                }}
+                                className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-left text-xs font-semibold transition ${
+                                  has ? "bg-blue-50 text-blue-700" : "hover:bg-slate-50 text-slate-700"
+                                }`}
+                              >
+                                <span className="inline-flex items-center gap-2">
+                                  <span className={`w-2 h-2 rounded-full ${tg.dotCls}`} />
+                                  {tg.label}
+                                </span>
+                                {has && <Check className="w-3.5 h-3.5 text-blue-600" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Agendar lembrete para este contato */}
+                  <button
+                    type="button"
+                    onClick={openReminderForActive}
+                    title="Agendar lembrete / tarefa para este cliente"
+                    className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-amber-50 hover:text-amber-700 text-slate-600 transition"
+                  >
+                    <CalendarClock className="w-3.5 h-3.5" />
+                  </button>
+
+                  {/* Bloquear / Opt-out */}
+                  <button
+                    type="button"
+                    disabled={blBusy}
+                    onClick={toggleBlacklistActive}
+                    title={
+                      activeChat.blacklisted
+                        ? "Desbloquear número da Lista de Opt-out"
+                        : "Bloquear número (Opt-out: nunca mais disparar)"
+                    }
+                    className={`inline-flex items-center justify-center w-8 h-8 rounded-lg border transition ${
+                      activeChat.blacklisted
+                        ? "bg-red-50 border-red-200 text-red-600 hover:bg-red-100"
+                        : "bg-white border-slate-200 text-slate-500 hover:bg-red-50 hover:text-red-600"
+                    }`}
+                  >
+                    <Ban className="w-3.5 h-3.5" />
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => loadMessages(activeChat.phone_digits, false)}
@@ -1622,6 +1851,81 @@ function ConversasInner() {
       </section>
 
       {/* Modal de Gerenciamento de Respostas Rápidas (/) */}
+      {/* Modal de agendar lembrete rápido no chat */}
+      {taskModalOpen && activeChat && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setTaskModalOpen(false)}
+        >
+          <form
+            onSubmit={handleSaveReminder}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden"
+          >
+            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CalendarClock className="w-4 h-4 text-blue-600" />
+                <h3 className="font-display text-sm font-bold text-slate-900">
+                  Agendar lembrete
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTaskModalOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3">
+              <div className="text-xs text-slate-500">
+                Lead: <strong className="text-slate-800">{activeChat.name}</strong>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  O que lembrar?
+                </label>
+                <input
+                  value={taskTitle}
+                  onChange={(e) => setTaskTitle(e.target.value)}
+                  required
+                  placeholder="Ex.: Ligar amanhã às 14h"
+                  className="w-full h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs outline-none focus:border-blue-600"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Data e hora
+                </label>
+                <input
+                  type="datetime-local"
+                  value={taskDue}
+                  onChange={(e) => setTaskDue(e.target.value)}
+                  required
+                  className="w-full h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs outline-none focus:border-blue-600"
+                />
+              </div>
+            </div>
+            <div className="px-4 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setTaskModalOpen(false)}
+                className="h-8 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={savingTask}
+                className="h-8 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold disabled:opacity-50"
+              >
+                {savingTask ? "Salvando…" : "Agendar"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {showQrModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4"

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  CalendarClock,
   ChevronRight,
   Home,
   Kanban,
@@ -89,6 +90,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [taskAlertCount, setTaskAlertCount] = useState(0);
   const prevUnread = useRef<number | null>(null);
 
   useEffect(() => {
@@ -124,6 +126,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           }
           prevUnread.current = cnt;
           setUnreadCount(cnt);
+        })
+        .catch(() => {});
+      apiFetch<{ pending_alert: number }>("/api/v1/crm/tasks")
+        .then((res) => {
+          if (!active) return;
+          setTaskAlertCount(Number(res?.pending_alert || 0));
         })
         .catch(() => {});
     };
@@ -163,7 +171,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/analises", label: "Análises", icon: BarChart3 },
     { href: "/whatsapp", label: "WhatsApp", icon: MessageCircle },
     { href: "/conversas", label: "Conversas", icon: MessagesSquare, badge: unreadCount },
-    { href: "/crm", label: "Funil CRM", icon: Kanban },
+    { href: "/crm", label: "Funil CRM", icon: Kanban, badge: taskAlertCount },
   ];
 
   const isAdmin = user.role === "admin";
@@ -349,6 +357,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              {taskAlertCount > 0 && (
+                <Link
+                  href="/crm?tab=agenda"
+                  title="Você tem tarefas/lembretes para hoje ou atrasados"
+                  className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-amber-400/40 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-xs font-semibold transition"
+                >
+                  <CalendarClock className="w-4 h-4 text-amber-300 shrink-0" />
+                  <span className="hidden sm:inline">Agenda:</span>
+                  <span>{taskAlertCount}</span>
+                </Link>
+              )}
+
               <button
                 type="button"
                 onClick={toggleTheme}
