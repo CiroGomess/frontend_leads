@@ -183,6 +183,117 @@ function ContactAvatar({
   );
 }
 
+function MediaBubble({
+  msg,
+  phone,
+}: {
+  msg: ChatMessage;
+  phone: string;
+}) {
+  const isAudio = msg.text.startsWith("[Áudio]");
+  const isImage = msg.text.startsWith("[Imagem]");
+  const isVideo = msg.text.startsWith("[Vídeo]");
+  const caption = msg.text.replace(/^\[(Áudio|Imagem|Vídeo)\]\s*/, "").trim();
+
+  const [dataUrl, setDataUrl] = useState<string>("");
+  const [loading, setLoading] = useState<boolean>(true);
+  const [failed, setFailed] = useState<boolean>(false);
+
+  async function fetchMedia() {
+    setLoading(true);
+    setFailed(false);
+    try {
+      const params = new URLSearchParams({
+        msg_id: msg.id,
+        phone,
+        from_me: msg.from_me ? "1" : "0",
+      });
+      const res = await apiFetch<{ ok: boolean; data_url?: string }>(
+        `/api/v1/whatsapp/media?${params.toString()}`
+      );
+      if (res.ok && res.data_url) {
+        setDataUrl(res.data_url);
+      } else {
+        setFailed(true);
+      }
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!msg.id || msg.id.startsWith("local-") || msg.id.startsWith("dispatch-")) {
+      setLoading(false);
+      setFailed(true);
+      return;
+    }
+    fetchMedia();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [msg.id, phone]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center gap-2 text-xs opacity-80 py-1">
+        <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+        <span>
+          {isAudio ? "Carregando áudio…" : isImage ? "Carregando imagem…" : "Carregando vídeo…"}
+        </span>
+      </div>
+    );
+  }
+
+  if (failed || !dataUrl) {
+    return (
+      <div className="space-y-1">
+        <div className="flex items-center gap-2 text-xs">
+          <span>{msg.text}</span>
+          <button
+            type="button"
+            onClick={fetchMedia}
+            className="underline text-[11px] opacity-80 hover:opacity-100"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-1.5">
+      {isAudio && (
+        <audio
+          controls
+          preload="metadata"
+          src={dataUrl}
+          className="h-9 w-64 max-w-full rounded-lg"
+        />
+      )}
+      {isImage && (
+        <a href={dataUrl} target="_blank" rel="noreferrer" className="block">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={dataUrl}
+            alt={caption || "Imagem recebida"}
+            className="max-h-64 max-w-full rounded-xl object-contain"
+          />
+        </a>
+      )}
+      {isVideo && (
+        <video
+          controls
+          preload="metadata"
+          src={dataUrl}
+          className="max-h-64 max-w-full rounded-xl"
+        />
+      )}
+      {caption && <div className="text-[13px] leading-relaxed">{caption}</div>}
+    </div>
+  );
+}
+
 function ConversasInner() {
   const searchParams = useSearchParams();
   const initialPhone = searchParams.get("phone") || "";
@@ -866,7 +977,13 @@ function ConversasInner() {
                             : "bg-white text-slate-800 border border-slate-200/80 rounded-bl-sm"
                         }`}
                       >
-                        <div>{m.text}</div>
+                        {m.text.startsWith("[Áudio]") ||
+                        m.text.startsWith("[Imagem]") ||
+                        m.text.startsWith("[Vídeo]") ? (
+                          <MediaBubble msg={m} phone={activeChat.phone_digits} />
+                        ) : (
+                          <div>{m.text}</div>
+                        )}
                         <div
                           className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${
                             m.from_me ? "text-emerald-100/90" : "text-slate-400"
@@ -936,7 +1053,7 @@ function ConversasInner() {
                   </div>
                 )}
 
-                <form onSubmit={handleSendReply} className="p-3.5 flex items-end gap-2">
+                <form onSubmit={handleSendReply} className="p-3">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -944,60 +1061,67 @@ function ConversasInner() {
                     onChange={handleFileSelected}
                     className="hidden"
                   />
-                  <button
-                    type="button"
-                    disabled={!connected || uploadingMedia}
-                    onClick={() => fileInputRef.current?.click()}
-                    title="Anexar imagem ou PDF (proposta/portfólio)"
-                    className="inline-flex items-center justify-center w-[42px] h-[42px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 shrink-0 disabled:opacity-50 transition"
-                  >
-                    {uploadingMedia ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Paperclip className="w-4 h-4" />
-                    )}
-                  </button>
+                  <div className="flex items-end gap-1.5 rounded-2xl bg-slate-50 border border-slate-200 focus-within:bg-white focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-500/15 p-1.5 transition">
+                    <button
+                      type="button"
+                      disabled={!connected || uploadingMedia}
+                      onClick={() => fileInputRef.current?.click()}
+                      title="Anexar imagem ou PDF (proposta/portfólio)"
+                      className="inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-500 hover:bg-slate-200/70 hover:text-slate-800 shrink-0 disabled:opacity-40 transition"
+                    >
+                      {uploadingMedia ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Paperclip className="w-4 h-4" />
+                      )}
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setShowQrModal(true)}
-                    title="Respostas rápidas (ou digite / no campo)"
-                    className="inline-flex items-center justify-center w-[42px] h-[42px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-amber-50 hover:text-amber-600 text-slate-600 shrink-0 transition"
-                  >
-                    <Zap className="w-4 h-4" />
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowQrModal(true)}
+                      title="Respostas rápidas (ou digite / no campo)"
+                      className="inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-500 hover:bg-amber-50 hover:text-amber-600 shrink-0 transition"
+                    >
+                      <Zap className="w-4 h-4" />
+                    </button>
 
-                  <textarea
-                    ref={replyInputRef}
-                    rows={2}
-                    value={replyText}
-                    disabled={!connected || sending}
-                    onChange={(e) => setReplyText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey) {
-                        e.preventDefault();
-                        handleSendReply();
+                    <textarea
+                      ref={replyInputRef}
+                      rows={1}
+                      value={replyText}
+                      disabled={!connected || sending}
+                      onChange={(e) => {
+                        setReplyText(e.target.value);
+                        e.currentTarget.style.height = "auto";
+                        e.currentTarget.style.height = `${Math.min(e.currentTarget.scrollHeight, 128)}px`;
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.shiftKey) {
+                          e.preventDefault();
+                          handleSendReply();
+                        }
+                      }}
+                      placeholder={
+                        connected
+                          ? `Responder ${activeChat.name}… (digite / para atalhos)`
+                          : "Conecte seu WhatsApp para responder…"
                       }
-                    }}
-                    placeholder={
-                      connected
-                        ? `Responder ${activeChat.name}… (digite / para atalhos)`
-                        : "Conecte seu WhatsApp para responder…"
-                    }
-                    className="flex-1 min-h-[44px] max-h-32 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-emerald-600 text-sm text-slate-900 placeholder:text-slate-400 outline-none resize-none disabled:opacity-60"
-                  />
-                  <button
-                    type="submit"
-                    disabled={!connected || sending || !replyText.trim()}
-                    className="inline-flex items-center justify-center gap-1.5 h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs disabled:opacity-50 transition shrink-0"
-                  >
-                    {sending ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Send className="w-4 h-4" />
-                    )}
-                    Enviar
-                  </button>
+                      className="flex-1 min-h-[36px] max-h-32 px-2 py-2 bg-transparent border-0 text-sm leading-snug text-slate-900 placeholder:text-slate-400 outline-none resize-none disabled:opacity-60"
+                    />
+
+                    <button
+                      type="submit"
+                      disabled={!connected || sending || !replyText.trim()}
+                      className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs disabled:opacity-40 transition shrink-0"
+                    >
+                      {sending ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Send className="w-3.5 h-3.5" />
+                      )}
+                      Enviar
+                    </button>
+                  </div>
                 </form>
               </div>
             </>

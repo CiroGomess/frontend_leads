@@ -158,6 +158,26 @@ html.dark main .text-blue-600 {
   color: #60a5fa !important;
 }
 
+/* Scrollbar discreta e moderna no modo escuro */
+html.dark * {
+  scrollbar-width: thin;
+  scrollbar-color: #2b3a55 transparent;
+}
+html.dark *::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+html.dark *::-webkit-scrollbar-track {
+  background: transparent;
+}
+html.dark *::-webkit-scrollbar-thumb {
+  background-color: #2b3a55;
+  border-radius: 9999px;
+}
+html.dark *::-webkit-scrollbar-thumb:hover {
+  background-color: #3d5278;
+}
+
 html.dark main .text-emerald-700,
 html.dark main .text-emerald-800 {
   color: #34d399 !important;
