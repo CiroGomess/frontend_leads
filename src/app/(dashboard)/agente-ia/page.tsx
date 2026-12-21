@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { apiFetch } from "@/lib/api";
 import {
   ArrowUpRight,
   Bot,
@@ -368,11 +369,13 @@ export default function AgenteIaPage() {
   const [offer, setOffer] = useState(DEFAULT_PRESET.text);
   const [tone, setTone] = useState<"consultivo" | "direto" | "amigavel">("consultivo");
   const [selectedPresetId, setSelectedPresetId] = useState<string>(DEFAULT_PRESET.id);
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
   const isCustomMode = selectedPresetId === "outro";
 
   useEffect(() => {
+    // Carrega cache local imediatamente e sincroniza com o PostgreSQL do usuário logado
     try {
       const raw = localStorage.getItem("ml-evo-cfg");
       if (raw) {
@@ -388,6 +391,27 @@ export default function AgenteIaPage() {
         if (parsed.presetId) setSelectedPresetId(parsed.presetId);
       }
     } catch {}
+    apiFetch<{ profile?: Record<string, string> }>("/api/v1/ai/profile")
+      .then((res) => {
+        const p = res?.profile;
+        if (!p || Object.keys(p).length === 0) return;
+        if (p.senderType === "freelancer" || p.senderType === "company") {
+          setSenderType(p.senderType);
+        }
+        if (p.companyName !== undefined) setCompanyName(p.companyName);
+        if (p.businessArea !== undefined) setBusinessArea(p.businessArea);
+        if (p.differential !== undefined) setDifferential(p.differential);
+        if (p.offerRaw || p.offer) setOffer(p.offerRaw || p.offer);
+        if (p.tone === "consultivo" || p.tone === "direto" || p.tone === "amigavel") {
+          setTone(p.tone);
+        }
+        if (p.presetId) setSelectedPresetId(p.presetId);
+        try {
+          const cur = JSON.parse(localStorage.getItem("ml-evo-cfg") || "{}");
+          localStorage.setItem("ml-evo-cfg", JSON.stringify({ ...cur, ...p }));
+        } catch {}
+      })
+      .catch(() => {});
   }, []);
 
   function buildFullOffer(
@@ -415,29 +439,42 @@ export default function AgenteIaPage() {
     return parts.join(" ");
   }
 
-  function handleSave(e: React.FormEvent) {
+  async function handleSave(e: React.FormEvent) {
     e.preventDefault();
+    setSaving(true);
+    const offerClean = offer.trim() || DEFAULT_PRESET.text;
+    const payload = {
+      senderType,
+      companyName: companyName.trim(),
+      businessArea: businessArea.trim(),
+      differential: differential.trim(),
+      presetId: selectedPresetId,
+      offerRaw: offerClean,
+      offer: buildFullOffer(senderType, companyName, businessArea, offerClean, differential),
+      tone,
+    };
     try {
-      const raw = localStorage.getItem("ml-evo-cfg");
-      const cur = raw ? JSON.parse(raw) : {};
-      const offerClean = offer.trim() || DEFAULT_PRESET.text;
-      localStorage.setItem(
-        "ml-evo-cfg",
-        JSON.stringify({
-          ...cur,
-          senderType,
-          companyName: companyName.trim(),
-          businessArea: businessArea.trim(),
-          differential: differential.trim(),
-          presetId: selectedPresetId,
-          offerRaw: offerClean,
-          offer: buildFullOffer(senderType, companyName, businessArea, offerClean, differential),
-          tone,
-        })
-      );
+      await apiFetch("/api/v1/ai/profile", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      try {
+        const raw = localStorage.getItem("ml-evo-cfg");
+        const cur = raw ? JSON.parse(raw) : {};
+        localStorage.setItem("ml-evo-cfg", JSON.stringify({ ...cur, ...payload }));
+      } catch {}
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
-    } catch {}
+    } catch {
+      // fallback local caso offline
+      try {
+        const raw = localStorage.getItem("ml-evo-cfg");
+        const cur = raw ? JSON.parse(raw) : {};
+        localStorage.setItem("ml-evo-cfg", JSON.stringify({ ...cur, ...payload }));
+      } catch {}
+    } finally {
+      setSaving(false);
+    }
   }
 
   function selectCustomOther(prefillArea?: string) {
@@ -791,10 +828,11 @@ export default function AgenteIaPage() {
           </div>
           <button
             type="submit"
-            className="inline-flex items-center gap-1.5 h-9 px-5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-xs transition"
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 h-9 px-5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-xs disabled:opacity-50 transition"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            Salvar perfil da IA
+            {saving ? "Salvando…" : "Salvar perfil da IA"}
           </button>
         </div>
       </form>

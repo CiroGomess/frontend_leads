@@ -810,6 +810,12 @@ function ConversasInner() {
       if (cfg.offer) setSavedOffer(cfg.offer);
       if (cfg.tone) setSavedTone(cfg.tone);
     } catch {}
+    apiFetch<{ profile?: { offer?: string; tone?: string } }>("/api/v1/ai/profile")
+      .then((res) => {
+        if (res?.profile?.offer) setSavedOffer(res.profile.offer);
+        if (res?.profile?.tone) setSavedTone(res.profile.tone);
+      })
+      .catch(() => {});
     loadQuickReplies();
     loadCrmStages();
   }, []);
