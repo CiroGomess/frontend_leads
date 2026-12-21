@@ -795,168 +795,54 @@ function WhatsAppInner() {
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
         {/* COLUNA ESQUERDA: LISTA DE EMPRESAS */}
         <div className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          {/* Cabeçalho limpo */}
+          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-sm font-bold text-slate-900">
-                1. Empresas com telefone ({allPhoneLeads.length})
+                1. Selecionar empresas
               </h2>
               <p className="text-xs text-slate-500">
-                Empresas já contatadas ficam marcadas e bloqueadas contra envio duplicado.
+                Escolha a busca, aplique os filtros desejados e marque quem vai receber a mensagem.
               </p>
             </div>
-            <div className="flex gap-1.5">
-              <button
-                type="button"
-                disabled={pendingCount === 0}
-                onClick={() =>
-                  setSelectedIdx(new Set(allPhoneLeads.filter((x) => !x.sentInfo).map((x) => x.idx)))
-                }
-                className="h-8 px-2.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold disabled:opacity-50"
-              >
-                Selecionar pendentes ({pendingCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedIdx(new Set())}
-                className="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200/70 text-xs font-semibold"
-              >
-                Limpar
-              </button>
-            </div>
+            <span className="px-2.5 py-1 rounded-full bg-blue-50 border border-blue-100 text-blue-700 text-[11px] font-bold whitespace-nowrap shrink-0">
+              {selectedIdx.size} selecionada{selectedIdx.size === 1 ? "" : "s"}
+            </span>
           </div>
 
-          <div className="p-4 border-b border-slate-100 space-y-2.5">
-            <div className="flex flex-wrap gap-2">
-              <select
-                value={selectedJobId}
-                onChange={(e) => setSelectedJobId(e.target.value)}
-                className="flex-1 min-w-[200px] h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-900 outline-none focus:bg-white focus:border-blue-600"
-              >
-                {jobs.length === 0 ? (
-                  <option value="">Nenhuma busca concluída</option>
-                ) : (
-                  jobs.map((j) => (
-                    <option key={j.ID} value={j.ID}>
-                      {j.Name} · {j.Progress?.places || 0} empresas
-                    </option>
-                  ))
-                )}
-              </select>
-              <div className="flex items-center h-9 px-3 gap-2 rounded-xl bg-slate-50 border border-slate-200 w-48 max-w-full">
-                <Search className="w-3.5 h-3.5 text-slate-400" />
-                <input
-                  value={filterQ}
-                  onChange={(e) => setFilterQ(e.target.value)}
-                  placeholder="Filtrar…"
-                  className="bg-transparent text-xs outline-none w-full"
-                />
-              </div>
-            </div>
-
-            {/* Filtro Pendentes / Já enviados / Todos + Filtro Só sem site */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex p-1 rounded-xl bg-slate-100 gap-0.5">
-                {(
-                  [
-                    ["pending", `Pendentes (${pendingCount})`],
-                    ["sent", `Já enviados (${sentCount})`],
-                    ["all", `Todos (${allPhoneLeads.length})`],
-                  ] as [LeadStatusFilter, string][]
-                ).map(([key, lbl]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setStatusFilter(key)}
-                    className={`h-7 px-3 rounded-lg text-xs font-semibold transition ${
-                      statusFilter === key
-                        ? "bg-white text-slate-900 shadow-xs"
-                        : "text-slate-500 hover:text-slate-800"
-                    }`}
-                  >
-                    {lbl}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={checkingWa || rows.length === 0}
-                  onClick={handleValidateWhatsApp}
-                  title="Verifica quais números têm WhatsApp ativo (elimina telefones fixos)"
-                  className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition disabled:opacity-50"
+          {/* Controles organizados em 3 blocos intuitivos */}
+          <div className="p-4 border-b border-slate-100 space-y-3.5">
+            {/* Bloco A: Origem (Busca + Nicho) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <label className="block space-y-1">
+                <span className="text-[11px] font-semibold text-slate-500">Busca minerada</span>
+                <select
+                  value={selectedJobId}
+                  onChange={(e) => setSelectedJobId(e.target.value)}
+                  className="w-full h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-900 outline-none focus:bg-white focus:border-blue-600 transition"
                 >
-                  {checkingWa ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  {jobs.length === 0 ? (
+                    <option value="">Nenhuma busca concluída</option>
                   ) : (
-                    <ShieldCheck className="w-3.5 h-3.5" />
+                    jobs.map((j) => (
+                      <option key={j.ID} value={j.ID}>
+                        {j.Name} ({j.Progress?.places || 0})
+                      </option>
+                    ))
                   )}
-                  {checkingWa ? "Validando…" : "Validar WhatsApp"}
-                </button>
+                </select>
+              </label>
 
-                {validWaCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOnlyValidWa((v) => !v);
-                      setSelectedIdx(new Set());
-                    }}
-                    className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-xl border text-xs font-semibold transition ${
-                      onlyValidWa
-                        ? "bg-emerald-600 border-emerald-600 text-white"
-                        : "bg-white border-emerald-200 text-emerald-700 hover:bg-emerald-50"
-                    }`}
-                  >
-                    Só WhatsApp ({validWaCount})
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setSortByScore((v) => !v)}
-                  title="Ordenar empresas pelo Score de Oportunidade (0-100)"
-                  className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-xl border text-xs font-semibold transition ${
-                    sortByScore
-                      ? "bg-blue-50 border-blue-200 text-blue-700"
-                      : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
-                  }`}
-                >
-                  <ArrowUpDown className="w-3 h-3" />
-                  Score
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOnlyNoSite((v) => !v);
-                    setSelectedNiche("__all__");
-                    setSelectedIdx(new Set());
-                  }}
-                  className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border text-xs font-semibold transition ${
-                    onlyNoSite
-                      ? "bg-amber-500 border-amber-500 text-white shadow-xs"
-                      : "bg-amber-50/70 border-amber-200 text-amber-800 hover:bg-amber-100/70"
-                  }`}
-                >
-                  <Globe className="w-3.5 h-3.5" />
-                  Só sem site ({noSiteTotal})
-                </button>
-              </div>
-            </div>
-
-            {/* Filtro por Nicho / Categoria da empresa */}
-            {nicheOptions.length > 1 && (
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
-                  Nicho:
-                </span>
+              <label className="block space-y-1">
+                <span className="text-[11px] font-semibold text-slate-500">Nicho / Categoria</span>
                 <select
                   value={selectedNiche}
+                  disabled={nicheOptions.length <= 1}
                   onChange={(e) => {
                     setSelectedNiche(e.target.value);
                     setSelectedIdx(new Set());
                   }}
-                  className="flex-1 h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 outline-none focus:bg-white focus:border-blue-600"
+                  className="w-full h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-900 outline-none focus:bg-white focus:border-blue-600 disabled:opacity-60 transition"
                 >
                   <option value="__all__">
                     Todos os nichos ({basePhoneLeads.length})
@@ -967,21 +853,146 @@ function WhatsAppInner() {
                     </option>
                   ))}
                 </select>
-                {selectedNiche !== "__all__" && (
+              </label>
+            </div>
+
+            {/* Bloco B: Busca + Status (Pendentes / Enviados / Todos) */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center h-9 px-3 gap-2 rounded-xl bg-slate-50 border border-slate-200 focus-within:bg-white focus-within:border-blue-600 flex-1 min-w-[160px] transition">
+                <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <input
+                  value={filterQ}
+                  onChange={(e) => setFilterQ(e.target.value)}
+                  placeholder="Buscar por nome ou telefone…"
+                  className="bg-transparent text-xs text-slate-900 placeholder:text-slate-400 outline-none w-full"
+                />
+              </div>
+
+              <div className="inline-flex p-1 rounded-xl bg-slate-100 gap-0.5 shrink-0">
+                {(
+                  [
+                    ["pending", `Pendentes (${pendingCount})`],
+                    ["sent", `Enviados (${sentCount})`],
+                    ["all", `Todos (${allPhoneLeads.length})`],
+                  ] as [LeadStatusFilter, string][]
+                ).map(([key, lbl]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setStatusFilter(key)}
+                    className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold transition whitespace-nowrap ${
+                      statusFilter === key
+                        ? "bg-white text-slate-900 shadow-xs"
+                        : "text-slate-500 hover:text-slate-800"
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Bloco C: Filtros rápidos & Validação */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOnlyNoSite((v) => !v);
+                    setSelectedNiche("__all__");
+                    setSelectedIdx(new Set());
+                  }}
+                  className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border text-[11px] font-semibold transition ${
+                    onlyNoSite
+                      ? "bg-amber-500 border-amber-500 text-white"
+                      : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-amber-50 hover:border-amber-200 hover:text-amber-800"
+                  }`}
+                >
+                  <Globe className="w-3 h-3" />
+                  Só sem site ({noSiteTotal})
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSortByScore((v) => !v)}
+                  title="Ordenar empresas pelo Score de Oportunidade (0-100)"
+                  className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-[11px] font-semibold transition ${
+                    sortByScore
+                      ? "bg-blue-600 border-blue-600 text-white"
+                      : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-700"
+                  }`}
+                >
+                  <ArrowUpDown className="w-3 h-3" />
+                  Ordenar por Score
+                </button>
+
+                {validWaCount > 0 && (
                   <button
                     type="button"
                     onClick={() => {
-                      setSelectedNiche("__all__");
+                      setOnlyValidWa((v) => !v);
                       setSelectedIdx(new Set());
                     }}
-                    className="h-8 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200/70 text-[11px] font-semibold text-slate-600"
+                    className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-[11px] font-semibold transition ${
+                      onlyValidWa
+                        ? "bg-emerald-600 border-emerald-600 text-white"
+                        : "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
+                    }`}
                   >
-                    Todos
+                    Só WhatsApp ({validWaCount})
                   </button>
                 )}
               </div>
-            )}
+
+              <button
+                type="button"
+                disabled={checkingWa || rows.length === 0}
+                onClick={handleValidateWhatsApp}
+                title="Verifica quais números têm WhatsApp ativo (elimina telefones fixos)"
+                className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold transition disabled:opacity-50"
+              >
+                {checkingWa ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                )}
+                {checkingWa ? "Validando…" : "Validar WhatsApp"}
+              </button>
+            </div>
           </div>
+
+          {/* Barra de seleção em lote logo acima da lista */}
+          {phoneLeads.length > 0 && (
+            <div className="px-4 py-2 bg-slate-50/80 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span className="text-slate-500 font-medium">
+                Exibindo <strong className="text-slate-800">{phoneLeads.length}</strong> empresa{phoneLeads.length === 1 ? "" : "s"}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={pendingCount === 0}
+                  onClick={() =>
+                    setSelectedIdx(new Set(phoneLeads.filter((x) => !x.sentInfo).map((x) => x.idx)))
+                  }
+                  className="font-semibold text-blue-600 hover:text-blue-700 hover:underline disabled:opacity-40"
+                >
+                  Selecionar pendentes visíveis
+                </button>
+                {selectedIdx.size > 0 && (
+                  <>
+                    <span className="text-slate-300">·</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedIdx(new Set())}
+                      className="font-semibold text-slate-500 hover:text-slate-800 hover:underline"
+                    >
+                      Limpar seleção
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
 
           {jobs.length === 0 ? (
             <div className="py-12 px-6 text-center space-y-2">
