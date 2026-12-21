@@ -12,6 +12,7 @@ import {
   MessageCircle,
   MessagesSquare,
   RotateCcw,
+  Search,
   Smile,
   Sparkles,
   Target,
@@ -20,6 +21,7 @@ import {
 
 interface OfferPreset {
   id: string;
+  group: string;
   label: string;
   segment: string;
   text: string;
@@ -27,47 +29,302 @@ interface OfferPreset {
 }
 
 const OFFER_PRESETS: OfferPreset[] = [
+  // 1. Construção, Engenharia & Imóveis
   {
     id: "construcao",
-    label: "Construção, Reformas & Engenharia",
+    group: "Construção, Engenharia & Imóveis",
+    label: "Construção Civil & Obras Comerciais",
     segment: "Construção",
-    text: "Execução de obras comerciais, reformas corporativas, manutenção predial e projetos de engenharia com prazo garantido e orçamento transparente.",
-    sampleLead: { initials: "MR", name: "Mercado Real Supermercados", meta: "4,8★ · Comércio local" },
+    text: "Execução de obras comerciais, ampliações e construções do zero com cronograma fechado, acompanhamento técnico e orçamento transparente.",
+    sampleLead: { initials: "MR", name: "Mercado Real Supermercados", meta: "4,8★ · Comércio" },
   },
   {
-    id: "advocacia",
-    label: "Advocacia & Assessoria Jurídica B2B",
+    id: "reformas",
+    group: "Construção, Engenharia & Imóveis",
+    label: "Reformas Corporativas & Manutenção Predial",
+    segment: "Reformas",
+    text: "Reformas de lojas, clínicas e escritórios sem interromper sua operação, além de manutenção predial preventiva e corretiva com garantia.",
+    sampleLead: { initials: "CS", name: "Clínica Saúde Integrada", meta: "4,9★ · Clínica" },
+  },
+  {
+    id: "arquitetura",
+    group: "Construção, Engenharia & Imóveis",
+    label: "Arquitetura & Design de Interiores Comerciais",
+    segment: "Arquitetura",
+    text: "Projetos arquitetônicos e ambientação comercial pensados para valorizar sua marca, melhorar o fluxo de clientes e aumentar o ticket médio.",
+    sampleLead: { initials: "RC", name: "Restaurante Casa Nobre", meta: "4,8★ · Gastronomia" },
+  },
+  {
+    id: "imobiliaria",
+    group: "Construção, Engenharia & Imóveis",
+    label: "Imobiliária & Pontos Comerciais / Galpões",
+    segment: "Imóveis",
+    text: "Intermediação de pontos comerciais estratégicos, salas corporativas e galpões logísticos com negociação direta e análise documental completa.",
+    sampleLead: { initials: "DL", name: "Distribuidora Líder", meta: "4,7★ · Comércio" },
+  },
+  {
+    id: "moveis",
+    group: "Construção, Engenharia & Imóveis",
+    label: "Móveis Planejados & Marcenaria Corporativa",
+    segment: "Marcenaria",
+    text: "Mobiliário sob medida para recepções, consultórios, lojas e escritórios com acabamento de alto padrão, projeto 3D e entrega pontual.",
+    sampleLead: { initials: "EO", name: "Espaço Odonto Prime", meta: "5,0★ · Consultório" },
+  },
+  {
+    id: "vidracaria",
+    group: "Construção, Engenharia & Imóveis",
+    label: "Vidraçaria, Serralheria & Estruturas Metálicas",
+    segment: "Estruturas",
+    text: "Instalação de fachadas em vidro temperado, esquadrias de alumínio, portas automáticas e estruturas metálicas sob medida para empresas.",
+    sampleLead: { initials: "AC", name: "Auto Center Avenida", meta: "4,8★ · Automotivo" },
+  },
+
+  // 2. Jurídico, Contábil & Financeiro
+  {
+    id: "advocacia_emp",
+    group: "Jurídico, Contábil & Financeiro",
+    label: "Advocacia Empresarial & Revisão de Contratos",
     segment: "Jurídico",
-    text: "Assessoria jurídica empresarial preventiva, revisão de contratos, defesa trabalhista e recuperação tributária para proteger o caixa da sua empresa.",
-    sampleLead: { initials: "IT", name: "Indústria TechMetal Ltda", meta: "4,9★ · Empresa local" },
+    text: "Assessoria jurídica empresarial preventiva, blindagem contratual, cobrança extrajudicial e suporte estratégico para reduzir riscos do negócio.",
+    sampleLead: { initials: "IT", name: "Indústria TechMetal Ltda", meta: "4,9★ · Empresa" },
+  },
+  {
+    id: "advocacia_trab",
+    group: "Jurídico, Contábil & Financeiro",
+    label: "Advocacia Trabalhista Empresarial",
+    segment: "Trabalhista",
+    text: "Consultoria trabalhista preventiva para empresas, adequação de rotinas de RH e defesa estratégica para evitar passivos e ações judiciais.",
+    sampleLead: { initials: "HC", name: "Hotel Central Executive", meta: "4,7★ · Hotelaria" },
+  },
+  {
+    id: "tributario",
+    group: "Jurídico, Contábil & Financeiro",
+    label: "Recuperação Tributária & Planejamento Fiscal",
+    segment: "Tributário",
+    text: "Auditoria fiscal especializada para identificar impostos pagos a maior nos últimos 5 anos e estruturar economia tributária 100% dentro da lei.",
+    sampleLead: { initials: "FP", name: "Farmácia Popular Plus", meta: "4,8★ · Varejo" },
   },
   {
     id: "contabilidade",
-    label: "Contabilidade, Fiscal & BPO Financeiro",
+    group: "Jurídico, Contábil & Financeiro",
+    label: "Contabilidade Consultiva & Fiscal",
     segment: "Contabilidade",
-    text: "Contabilidade consultiva, planejamento tributário para reduzir impostos dentro da lei e BPO financeiro completo para organizar o fluxo de caixa.",
-    sampleLead: { initials: "CS", name: "Clínica Saúde Integrada", meta: "4,9★ · Serviços" },
+    text: "Contabilidade moderna e consultiva com atendimento ágil no WhatsApp, redução legal de carga tributária e relatórios claros para tomada de decisão.",
+    sampleLead: { initials: "CM", name: "Clínica Médica Vida", meta: "4,9★ · Serviços" },
   },
   {
-    id: "solar",
-    label: "Energia Solar, Elétrica & Climatização",
-    segment: "Energia",
-    text: "Instalação de energia solar comercial e manutenção elétrica/climatização para reduzir até 85% na conta de energia da sua empresa.",
-    sampleLead: { initials: "PA", name: "Padaria & Confeitaria Central", meta: "4,8★ · Comércio" },
+    id: "bpo_financeiro",
+    group: "Jurídico, Contábil & Financeiro",
+    label: "BPO Financeiro & Gestão de Caixa",
+    segment: "Financeiro",
+    text: "Terceirização completa do financeiro (contas a pagar/receber, conciliação e DRE mensal) para você focar nas vendas com total clareza do lucro.",
+    sampleLead: { initials: "LA", name: "Loja Bella Moda", meta: "4,8★ · Varejo" },
   },
   {
-    id: "fornecedor",
-    label: "Fornecedor, Distribuidor & Atacado",
-    segment: "Atacado / B2B",
-    text: "Fornecimento direto de fábrica com tabela diferenciada para empresas, reposição rápida e condições facilitadas de pagamento no boleto.",
-    sampleLead: { initials: "RS", name: "Restaurante Sabor da Casa", meta: "4,7★ · Alimentação" },
+    id: "consorcio_credito",
+    group: "Jurídico, Contábil & Financeiro",
+    label: "Consórcios, Crédito Empresarial & Frota",
+    segment: "Crédito",
+    text: "Soluções de capital de giro, consórcio empresarial para ampliação de sede ou renovação de frota com parcelas planejadas e sem juros abusivos.",
+    sampleLead: { initials: "TR", name: "Transportes Rápido Sul", meta: "4,7★ · Logística" },
   },
   {
-    id: "digital",
-    label: "Sites, Tráfego Pago & Automação",
+    id: "seguros",
+    group: "Jurídico, Contábil & Financeiro",
+    label: "Seguros Empresariais, Frota & Responsabilidade",
+    segment: "Seguros",
+    text: "Proteção patrimonial completa para empresas, seguro de frota, carga e responsabilidade civil com cotação comparativa nas maiores seguradoras.",
+    sampleLead: { initials: "MC", name: "Madeireira Central", meta: "4,8★ · Comércio" },
+  },
+  {
+    id: "planos_saude",
+    group: "Jurídico, Contábil & Financeiro",
+    label: "Planos de Saúde & Odonto Empresarial (PME)",
+    segment: "Saúde PME",
+    text: "Planos de saúde e odontológicos empresariais a partir de 2 vidas com até 40% de economia frente ao plano individual e ampla rede credenciada.",
+    sampleLead: { initials: "EA", name: "Escritório Alves & Silva", meta: "4,9★ · Serviços" },
+  },
+
+  // 3. Marketing, Tecnologia & Automação
+  {
+    id: "digital_sites",
+    group: "Marketing, Tecnologia & Automação",
+    label: "Sites Profissionais, SEO Local & WhatsApp",
     segment: "Digital",
     text: "Criação de sites profissionais, posicionamento no Google e automação de atendimento no WhatsApp para gerar mais clientes todos os meses.",
     sampleLead: { initials: "CO", name: "Clínica Odonto Sorriso", meta: "4,9★ · Sem site" },
+  },
+  {
+    id: "trafego_pago",
+    group: "Marketing, Tecnologia & Automação",
+    label: "Tráfego Pago (Google Ads & Meta Ads)",
+    segment: "Tráfego",
+    text: "Gestão estratégica de anúncios no Google e Instagram focada em gerar agendamentos, ligações e pedidos de orçamento qualificados todos os dias.",
+    sampleLead: { initials: "CE", name: "Clínica Estética Lumina", meta: "4,9★ · Estética" },
+  },
+  {
+    id: "social_media",
+    group: "Marketing, Tecnologia & Automação",
+    label: "Social Media, Branding & Conteúdo",
+    segment: "Social Media",
+    text: "Gestão profissional de Instagram, identidade visual e produção de conteúdo estratégico para posicionar sua empresa como referência na cidade.",
+    sampleLead: { initials: "SB", name: "Studio Beleza & Spa", meta: "4,8★ · Beleza" },
+  },
+  {
+    id: "automacao_ia",
+    group: "Marketing, Tecnologia & Automação",
+    label: "Automação de WhatsApp, CRM & Agentes de IA",
+    segment: "Automação IA",
+    text: "Implantação de atendimento inteligente 24h no WhatsApp com IA e CRM para responder leads em segundos, qualificar e agendar automaticamente.",
+    sampleLead: { initials: "IV", name: "Imobiliária Vista Verde", meta: "4,8★ · Imóveis" },
+  },
+  {
+    id: "sistemas_apps",
+    group: "Marketing, Tecnologia & Automação",
+    label: "Desenvolvimento de Sistemas, Apps & ERP",
+    segment: "Software",
+    text: "Desenvolvimento de sistemas sob medida, aplicativos e integrações para automatizar processos internos, eliminar planilhas e escalar sua operação.",
+    sampleLead: { initials: "CD", name: "Centro de Distribuição Norte", meta: "4,7★ · Indústria" },
+  },
+  {
+    id: "suporte_ti",
+    group: "Marketing, Tecnologia & Automação",
+    label: "Suporte de TI, Redes & Segurança Digital",
+    segment: "TI & Redes",
+    text: "Gestão completa de TI para empresas: suporte técnico ágil, backup em nuvem, Wi-Fi corporativo e proteção contra invasões e sequestro de dados.",
+    sampleLead: { initials: "LB", name: "Laboratório BioExame", meta: "4,9★ · Saúde" },
+  },
+  {
+    id: "video_foto",
+    group: "Marketing, Tecnologia & Automação",
+    label: "Produção de Vídeos, Fotos Comerciais & Drone",
+    segment: "Audiovisual",
+    text: "Produção de vídeos institucionais, reels comerciais e fotos profissionais para destacar seus produtos, estrutura e equipe nas redes e anúncios.",
+    sampleLead: { initials: "AM", name: "Academia Movimento Pro", meta: "4,9★ · Fitness" },
+  },
+
+  // 4. Energia, Indústria & Serviços Técnicos
+  {
+    id: "solar",
+    group: "Energia, Indústria & Serviços Técnicos",
+    label: "Energia Solar Fotovoltaica Comercial",
+    segment: "Energia Solar",
+    text: "Projetos de energia solar comercial com retorno rápido e economia de até 85% na conta de luz, incluindo homologação e financiamento facilitado.",
+    sampleLead: { initials: "PC", name: "Padaria & Confeitaria Central", meta: "4,8★ · Comércio" },
+  },
+  {
+    id: "climatizacao",
+    group: "Energia, Indústria & Serviços Técnicos",
+    label: "Climatização, Ar-Condicionado & Refrigeração",
+    segment: "Climatização",
+    text: "Instalação, higienização e contrato PMOC de ar-condicionado e câmaras frias para empresas, reduzindo consumo de energia e evitando paradas.",
+    sampleLead: { initials: "SM", name: "Supermercado Bom Preço", meta: "4,7★ · Varejo" },
+  },
+  {
+    id: "eletrica",
+    group: "Energia, Indústria & Serviços Técnicos",
+    label: "Elétrica Industrial, Quadros & Laudos Técnicos",
+    segment: "Elétrica",
+    text: "Adequação elétrica comercial/industrial, montagem de painéis, correção de fator de potência e emissão de laudos SPDA/NR-10 com ART.",
+    sampleLead: { initials: "MF", name: "Metalúrgica Forte", meta: "4,8★ · Indústria" },
+  },
+  {
+    id: "seguranca_elet",
+    group: "Energia, Indústria & Serviços Técnicos",
+    label: "Segurança Eletrônica, CFTV & Controle de Acesso",
+    segment: "Segurança",
+    text: "Implantação de câmeras HD com acesso no celular, alarmes monitorados, cerca elétrica e controle de acesso biométrico para proteger seu patrimônio.",
+    sampleLead: { initials: "LP", name: "Loja Prime Eletrônicos", meta: "4,8★ · Varejo" },
+  },
+  {
+    id: "limpeza_facilities",
+    group: "Energia, Indústria & Serviços Técnicos",
+    label: "Limpeza Empresarial, Terceirização & Facilities",
+    segment: "Facilities",
+    text: "Terceirização de limpeza comercial, pós-obra, portaria e conservação com equipe treinada, reposição imediata e sem vínculo trabalhista para você.",
+    sampleLead: { initials: "EC", name: "Edifício Comercial Prime", meta: "4,8★ · Corporativo" },
+  },
+  {
+    id: "dedetizacao",
+    group: "Energia, Indústria & Serviços Técnicos",
+    label: "Dedetização, Controle de Pragas & Laudo Sanitário",
+    segment: "Sanitário",
+    text: "Controle integrado de pragas, higienização de caixas d'água e emissão de certificado exigido pela Vigilância Sanitária para comércios e restaurantes.",
+    sampleLead: { initials: "BR", name: "Bistrô Raízes", meta: "4,9★ · Alimentação" },
+  },
+  {
+    id: "grafica_fachada",
+    group: "Energia, Indústria & Serviços Técnicos",
+    label: "Comunicação Visual, Fachadas, Gráfica & Brindes",
+    segment: "Visual",
+    text: "Produção de fachadas em ACM, letreiros luminosos, adesivação de frota, impressos gráficos e brindes personalizados para fortalecer sua marca.",
+    sampleLead: { initials: "OT", name: "Ótica Visão Clara", meta: "4,9★ · Varejo" },
+  },
+
+  // 5. Comércio, Atacado, Logística & RH
+  {
+    id: "fornecedor",
+    group: "Comércio, Atacado, Logística & RH",
+    label: "Fornecedor, Distribuidor & Venda no Atacado",
+    segment: "Atacado",
+    text: "Fornecimento direto de fábrica com tabela exclusiva para CNPJ, pronta-entrega rápida na região e condições facilitadas de pagamento no boleto.",
+    sampleLead: { initials: "RS", name: "Restaurante Sabor da Casa", meta: "4,7★ · Alimentação" },
+  },
+  {
+    id: "embalagens",
+    group: "Comércio, Atacado, Logística & RH",
+    label: "Embalagens Personalizadas & Descartáveis",
+    segment: "Embalagens",
+    text: "Fornecimento de embalagens personalizadas com a marca da sua empresa, sacolas, caixas para delivery e descartáveis com preço direto de fábrica.",
+    sampleLead: { initials: "HB", name: "Hamburgueria Artesanal Club", meta: "4,9★ · Delivery" },
+  },
+  {
+    id: "uniformes",
+    group: "Comércio, Atacado, Logística & RH",
+    label: "Uniformes Profissionais & EPIs",
+    segment: "Uniformes",
+    text: "Confecção de uniformes corporativos bordados/estampados sob medida e fornecimento de EPIs certificados com entrega rápida para toda a equipe.",
+    sampleLead: { initials: "OF", name: "Oficina Mecânica Express", meta: "4,8★ · Serviços" },
+  },
+  {
+    id: "logistica",
+    group: "Comércio, Atacado, Logística & RH",
+    label: "Transportadora, Fretes & Logística B2B",
+    segment: "Logística",
+    text: "Coleta e entrega expressa de cargas fracionadas e dedicadas com rastreamento em tempo real, seguro incluso e tabela competitiva para envios frequentes.",
+    sampleLead: { initials: "CM", name: "Comercial Atacadista Brasil", meta: "4,7★ · Atacado" },
+  },
+  {
+    id: "rh_recrutamento",
+    group: "Comércio, Atacado, Logística & RH",
+    label: "Recrutamento, Seleção & Consultoria de RH",
+    segment: "RH",
+    text: "Recrutamento e seleção assertivo para preencher vagas operacionais, comerciais e de liderança rapidamente, reduzindo turnover na sua empresa.",
+    sampleLead: { initials: "CL", name: "Clínica Integrada Sul", meta: "4,9★ · Saúde" },
+  },
+  {
+    id: "sst_esocial",
+    group: "Comércio, Atacado, Logística & RH",
+    label: "Medicina & Segurança do Trabalho (SST / eSocial)",
+    segment: "SST",
+    text: "Elaboração de PGR, PCMSO, exames ocupacionais (ASO) e envio completo dos eventos de SST ao eSocial para manter sua empresa 100% em dia.",
+    sampleLead: { initials: "PN", name: "Panificadora Nova Era", meta: "4,8★ · Comércio" },
+  },
+  {
+    id: "consultoria_vendas",
+    group: "Comércio, Atacado, Logística & RH",
+    label: "Consultoria Comercial, Vendas & Treinamento",
+    segment: "Consultoria",
+    text: "Estruturação de processo comercial, scripts de atendimento e treinamento prático para equipes de vendas aumentarem a taxa de fechamento.",
+    sampleLead: { initials: "CV", name: "Concessionária Via Motors", meta: "4,7★ · Vendas" },
+  },
+  {
+    id: "eventos_buffet",
+    group: "Comércio, Atacado, Logística & RH",
+    label: "Eventos Corporativos, Coffee Break & Buffet",
+    segment: "Eventos",
+    text: "Organização de coffee breaks, almoços empresariais, confraternizações e eventos corporativos completos com cardápio personalizado e pontualidade.",
+    sampleLead: { initials: "AE", name: "Associação Empresarial Local", meta: "4,9★ · Corporativo" },
   },
 ];
 
@@ -106,9 +363,14 @@ const TONES: {
 export default function AgenteIaPage() {
   const [companyName, setCompanyName] = useState("");
   const [businessArea, setBusinessArea] = useState("");
+  const [differential, setDifferential] = useState("");
   const [offer, setOffer] = useState(DEFAULT_PRESET.text);
   const [tone, setTone] = useState<"consultivo" | "direto" | "amigavel">("consultivo");
+  const [selectedPresetId, setSelectedPresetId] = useState<string>(DEFAULT_PRESET.id);
+  const [presetSearch, setPresetSearch] = useState("");
   const [saved, setSaved] = useState(false);
+
+  const isCustomMode = selectedPresetId === "outro";
 
   useEffect(() => {
     try {
@@ -117,17 +379,20 @@ export default function AgenteIaPage() {
         const parsed = JSON.parse(raw);
         if (parsed.companyName) setCompanyName(parsed.companyName);
         if (parsed.businessArea) setBusinessArea(parsed.businessArea);
+        if (parsed.differential) setDifferential(parsed.differential);
         if (parsed.offerRaw || parsed.offer) setOffer(parsed.offerRaw || parsed.offer);
         if (parsed.tone) setTone(parsed.tone);
+        if (parsed.presetId) setSelectedPresetId(parsed.presetId);
       }
     } catch {}
   }, []);
 
-  function buildFullOffer(cName: string, area: string, rawOffer: string): string {
+  function buildFullOffer(cName: string, area: string, rawOffer: string, diff: string): string {
     const parts: string[] = [];
     if (cName.trim()) parts.push(`Empresa/Profissional: ${cName.trim()}.`);
-    if (area.trim()) parts.push(`Área de atuação: ${area.trim()}.`);
-    parts.push(rawOffer.trim() || DEFAULT_PRESET.text);
+    if (area.trim()) parts.push(`Ramo/Profissão: ${area.trim()}.`);
+    parts.push(`O que oferece: ${rawOffer.trim() || DEFAULT_PRESET.text}`);
+    if (diff.trim()) parts.push(`Diferenciais/Detalhes para a IA: ${diff.trim()}.`);
     return parts.join(" ");
   }
 
@@ -143,8 +408,10 @@ export default function AgenteIaPage() {
           ...cur,
           companyName: companyName.trim(),
           businessArea: businessArea.trim(),
+          differential: differential.trim(),
+          presetId: selectedPresetId,
           offerRaw: offerClean,
-          offer: buildFullOffer(companyName, businessArea, offerClean),
+          offer: buildFullOffer(companyName, businessArea, offerClean, differential),
           tone,
         })
       );
@@ -153,7 +420,17 @@ export default function AgenteIaPage() {
     } catch {}
   }
 
+  function selectCustomOther(prefillArea?: string) {
+    setSelectedPresetId("outro");
+    if (prefillArea !== undefined) setBusinessArea(prefillArea);
+    else if (OFFER_PRESETS.some((p) => p.label === businessArea)) setBusinessArea("");
+    if (OFFER_PRESETS.some((p) => p.text.trim() === offer.trim())) {
+      setOffer("");
+    }
+  }
+
   function applyPreset(p: OfferPreset) {
+    setSelectedPresetId(p.id);
     setBusinessArea(p.label);
     setOffer(p.text);
   }
@@ -161,18 +438,36 @@ export default function AgenteIaPage() {
   function handleReset() {
     setCompanyName("");
     setBusinessArea("");
+    setDifferential("");
+    setSelectedPresetId(DEFAULT_PRESET.id);
     setOffer(DEFAULT_PRESET.text);
     setTone("consultivo");
   }
 
+  const groupedPresets = useMemo(() => {
+    const map = new Map<string, OfferPreset[]>();
+    for (const p of OFFER_PRESETS) {
+      const arr = map.get(p.group) || [];
+      arr.push(p);
+      map.set(p.group, arr);
+    }
+    return Array.from(map.entries());
+  }, []);
+
+  const filteredPresets = useMemo(() => {
+    const q = presetSearch.trim().toLowerCase();
+    if (!q) return OFFER_PRESETS;
+    return OFFER_PRESETS.filter((p) =>
+      `${p.label} ${p.segment} ${p.group} ${p.text}`.toLowerCase().includes(q)
+    );
+  }, [presetSearch]);
+
   const matchedPreset = useMemo(
     () =>
+      OFFER_PRESETS.find((p) => p.id === selectedPresetId) ||
       OFFER_PRESETS.find((p) => p.text.trim() === offer.trim()) ||
-      OFFER_PRESETS.find(
-        (p) => businessArea && p.label.toLowerCase().includes(businessArea.toLowerCase())
-      ) ||
       DEFAULT_PRESET,
-    [offer, businessArea]
+    [selectedPresetId, offer]
   );
 
   const previewText = useMemo(() => {
@@ -219,7 +514,122 @@ export default function AgenteIaPage() {
         </div>
 
         <div className="p-6 space-y-6">
-          {/* Identidade do Negócio (para qualquer profissão) */}
+          {/* Seletor rápido de 36+ profissões / ramos */}
+          <div className="p-4 rounded-xl bg-violet-50/40 border border-violet-200/60 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-violet-600" />
+                Escolher modelo pronto por profissão ({OFFER_PRESETS.length} segmentos)
+              </span>
+              <span className="text-[11px] text-slate-500">
+                Preenche automaticamente — você pode editar depois
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-[1fr_200px] gap-2">
+              <select
+                value={selectedPresetId}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === "outro") {
+                    selectCustomOther();
+                    return;
+                  }
+                  const found = OFFER_PRESETS.find((p) => p.id === val);
+                  if (found) applyPreset(found);
+                }}
+                className="w-full h-10 px-3 rounded-xl bg-white border border-slate-200 focus:border-violet-600 text-xs font-semibold text-slate-900 outline-none transition"
+              >
+                <option value="outro">
+                  ✦ Outro — Especificar minha profissão / negócio manualmente
+                </option>
+                {groupedPresets.map(([group, items]) => (
+                  <optgroup key={group} label={group}>
+                    {items.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.label} ({p.segment})
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+
+              <div className="flex items-center h-10 px-3 gap-2 rounded-xl bg-white border border-slate-200 focus-within:border-violet-600 transition">
+                <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <input
+                  value={presetSearch}
+                  onChange={(e) => setPresetSearch(e.target.value)}
+                  placeholder="Filtrar profissão…"
+                  className="bg-transparent text-xs text-slate-900 placeholder:text-slate-400 outline-none w-full"
+                />
+              </div>
+            </div>
+
+            <div className="max-h-36 overflow-y-auto pr-1 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => selectCustomOther(presetSearch.trim() || undefined)}
+                className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border text-left transition ${
+                  isCustomMode
+                    ? "bg-violet-600 border-violet-600 text-white"
+                    : "bg-white border-dashed border-violet-300 text-violet-700 hover:bg-violet-50"
+                }`}
+              >
+                <span className="text-[11px] font-bold truncate">
+                  Outro (especificar o que faço)
+                </span>
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${
+                    isCustomMode ? "bg-white/20 text-white" : "bg-violet-50 text-violet-700"
+                  }`}
+                >
+                  Personalizado
+                </span>
+              </button>
+              {filteredPresets.map((p) => {
+                const isSelected = selectedPresetId === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => applyPreset(p)}
+                    className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border text-left transition ${
+                      isSelected
+                        ? "bg-violet-600 border-violet-600 text-white"
+                        : "bg-white border-slate-200/80 text-slate-700 hover:border-violet-300 hover:bg-violet-50/50"
+                    }`}
+                  >
+                    <span className="text-[11px] font-semibold truncate">{p.label}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${
+                        isSelected
+                          ? "bg-white/20 text-white"
+                          : "bg-slate-100 text-slate-500"
+                      }`}
+                    >
+                      {p.segment}
+                    </span>
+                  </button>
+                );
+              })}
+              {filteredPresets.length === 0 && (
+                <div className="col-span-1 sm:col-span-2 py-2 text-center text-xs text-slate-500">
+                  Não achou na lista? Clique em <strong>Outro (especificar o que faço)</strong> acima para configurar seu ramo livremente.
+                </div>
+              )}
+            </div>
+          </div>
+
+          {isCustomMode && (
+            <div className="px-4 py-3 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-900 space-y-1">
+              <div className="font-bold">Modo personalizado ativo — ajude a IA a entender seu negócio:</div>
+              <p className="text-[11px] text-amber-800 leading-relaxed">
+                Informe abaixo qual é a sua profissão/ramo, o que exatamente você vende ou executa e qual é o principal benefício para o cliente. A IA vai usar essas informações em todas as abordagens.
+              </p>
+            </div>
+          )}
+
+          {/* Identidade do Negócio */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <label className="block space-y-1.5">
               <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
@@ -237,23 +647,24 @@ export default function AgenteIaPage() {
             <label className="block space-y-1.5">
               <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                 <Briefcase className="w-3.5 h-3.5 text-violet-600" />
-                Seu ramo / profissão
+                Seu ramo / profissão {isCustomMode && <span className="text-red-500">*</span>}
               </span>
               <input
                 value={businessArea}
+                required={isCustomMode}
                 onChange={(e) => setBusinessArea(e.target.value)}
-                placeholder="Ex.: Construção Civil, Advocacia, Contabilidade, Atacado…"
+                placeholder="Ex.: Paisagismo comercial, Terraplanagem, Energia, Advocacia…"
                 className="w-full h-10 px-3.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-violet-600 text-xs text-slate-900 outline-none transition"
               />
             </label>
           </div>
 
           {/* Oferta */}
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                 <Target className="w-3.5 h-3.5 text-violet-600" />
-                O que você oferece para essas empresas?
+                O que você faz e oferece para essas empresas? {isCustomMode && <span className="text-red-500">*</span>}
               </label>
               <span className="text-[11px] font-mono text-slate-400">
                 {offer.trim().length} caracteres
@@ -262,44 +673,24 @@ export default function AgenteIaPage() {
             <textarea
               rows={4}
               value={offer}
+              required
               onChange={(e) => setOffer(e.target.value)}
-              placeholder="Descreva seu serviço, produto ou solução e o principal benefício para quem contratar você…"
+              placeholder="Explique para a IA o que você vende ou faz, qual problema resolve e o principal benefício para quem contratar você…"
               className="w-full p-3.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-violet-600 focus:ring-4 focus:ring-violet-600/10 text-xs text-slate-900 leading-relaxed outline-none transition resize-none"
             />
+          </div>
 
-            <div className="space-y-2 pt-1">
-              <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Exemplos por profissão / ramo (clique para adaptar)
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {OFFER_PRESETS.map((p) => {
-                  const isSelected = offer.trim() === p.text.trim();
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => applyPreset(p)}
-                      className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-left transition ${
-                        isSelected
-                          ? "bg-violet-50 border-violet-300 text-violet-800"
-                          : "bg-slate-50/70 border-slate-200/80 text-slate-700 hover:bg-slate-100"
-                      }`}
-                    >
-                      <span className="text-xs font-semibold truncate">{p.label}</span>
-                      <span
-                        className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold shrink-0 ${
-                          isSelected
-                            ? "bg-violet-600 text-white"
-                            : "bg-white border border-slate-200 text-slate-500"
-                        }`}
-                      >
-                        {p.segment}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+          {/* Diferenciais / Instruções extras para a IA */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold text-slate-800">
+              Diferenciais ou informações extras para a IA (opcional)
+            </label>
+            <input
+              value={differential}
+              onChange={(e) => setDifferential(e.target.value)}
+              placeholder="Ex.: Orçamento gratuito, atendimento em todo o estado, parcelamento em 12x, 10 anos de mercado…"
+              className="w-full h-10 px-3.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-violet-600 text-xs text-slate-900 outline-none transition"
+            />
           </div>
 
           {/* Tom da abordagem */}
