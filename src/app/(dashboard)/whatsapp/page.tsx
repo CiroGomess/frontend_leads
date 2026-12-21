@@ -247,6 +247,18 @@ function WhatsAppInner() {
   }, [qrCode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    apiFetch<{ profile?: { offer?: string; tone?: string } }>("/api/v1/ai/profile")
+      .then((res) => {
+        if (res?.profile?.offer) setOffer(res.profile.offer);
+        if (
+          res?.profile?.tone === "consultivo" ||
+          res?.profile?.tone === "direto" ||
+          res?.profile?.tone === "amigavel"
+        ) {
+          setTone(res.profile.tone);
+        }
+      })
+      .catch(() => {});
     apiFetch<JobItem[] | null>("/api/v1/jobs")
       .then((list) => {
         const valid = (list || []).filter(
