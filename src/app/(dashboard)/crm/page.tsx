@@ -27,6 +27,7 @@ import {
 import { apiFetch } from "@/lib/api";
 import { getTagDef } from "@/lib/tags";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { AgendaCalendar } from "@/components/AgendaCalendar";
 
 export type CrmStage =
   | "novo"
@@ -229,11 +230,11 @@ function CrmInner() {
     setEditStage(deal.stage);
   }
 
-  function openNewTask(deal?: CrmDeal) {
+  function openNewTask(deal?: CrmDeal, presetDateKey?: string) {
     setTaskPhone(deal?.phone_digits || "");
     setTaskLeadName(deal?.company_name || deal?.phone_display || "");
     setTaskTitle(deal ? `Ligar / retornar para ${deal.company_name || deal.phone_display}` : "");
-    setTaskDue(defaultTomorrow14());
+    setTaskDue(presetDateKey ? `${presetDateKey}T14:00` : defaultTomorrow14());
     setTaskNotes("");
     setTaskModalOpen(true);
   }
@@ -766,116 +767,14 @@ function CrmInner() {
         </>
       )}
 
-      {/* ABA 2: AGENDA / TAREFAS */}
+      {/* ABA 2: AGENDA / TAREFAS (ESTILO GOOGLE CALENDAR) */}
       {activeView === "agenda" && (
-        <section className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="font-display text-sm font-bold text-slate-900">
-                Agenda & Lembretes Comerciais
-              </h3>
-              <p className="text-xs text-slate-500">
-                Agende ligações, retornos e reuniões por lead. Tarefas vencidas ou de hoje exibem alerta no topo do sistema.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => openNewTask()}
-              className="inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Agendar lembrete
-            </button>
-          </div>
-
-          {tasks.length === 0 ? (
-            <div className="p-12 text-center space-y-2">
-              <CalendarClock className="w-8 h-8 text-slate-300 mx-auto" />
-              <div className="text-sm font-bold text-slate-700">Nenhum lembrete agendado</div>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                Clique em &ldquo;Agendar lembrete&rdquo; acima ou no ícone de calendário em qualquer conversa ou card do Funil.
-              </p>
-            </div>
-          ) : (
-            <div className="divide-y divide-slate-100">
-              {tasks.map((t) => (
-                <div
-                  key={t.id}
-                  className={`px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 transition ${
-                    t.done ? "opacity-60 bg-slate-50/60" : "hover:bg-slate-50/70"
-                  }`}
-                >
-                  <div className="flex items-start gap-3 min-w-0 flex-1">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleTask(t)}
-                      className="mt-0.5 text-slate-400 hover:text-emerald-600 shrink-0"
-                      title={t.done ? "Marcar como pendente" : "Concluir tarefa"}
-                    >
-                      {t.done ? (
-                        <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                      ) : (
-                        <Circle className="w-5 h-5" />
-                      )}
-                    </button>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`text-sm font-bold ${
-                            t.done ? "line-through text-slate-400" : "text-slate-900"
-                          }`}
-                        >
-                          {t.title}
-                        </span>
-                        {!t.done && t.is_overdue && (
-                          <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold">
-                            Atrasado
-                          </span>
-                        )}
-                        {!t.done && !t.is_overdue && t.is_today && (
-                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
-                            Hoje
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-3 mt-1 text-xs text-slate-500">
-                        <span className="inline-flex items-center gap-1 font-mono">
-                          <Clock className="w-3 h-3 text-blue-600" />
-                          {fmtDue(t.due_at)}
-                        </span>
-                        {t.lead_name && <span className="font-semibold text-slate-700">{t.lead_name}</span>}
-                        {t.phone_display && <span className="font-mono text-slate-400">{t.phone_display}</span>}
-                      </div>
-                      {t.notes && (
-                        <p className="mt-1 text-xs text-slate-500">{t.notes}</p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {t.phone_digits && (
-                      <Link
-                        href={`/conversas?phone=${encodeURIComponent(t.phone_digits)}`}
-                        className="inline-flex items-center gap-1 h-8 px-3 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold"
-                      >
-                        <MessageCircle className="w-3.5 h-3.5" />
-                        Chat
-                      </Link>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteTask(t.id)}
-                      className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 hover:bg-red-50 hover:text-red-600 text-slate-400"
-                      title="Excluir lembrete"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+        <AgendaCalendar
+          tasks={tasks}
+          onCreateForDate={(dateKey) => openNewTask(undefined, dateKey)}
+          onToggleTask={handleToggleTask}
+          onDeleteTask={handleDeleteTask}
+        />
       )}
 
       {/* ABA 3: LISTA DE BLOQUEIO (OPT-OUT / BLACKLIST) */}
