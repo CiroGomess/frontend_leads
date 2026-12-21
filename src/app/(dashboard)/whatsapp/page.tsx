@@ -336,7 +336,18 @@ function WhatsAppInner() {
         { method: "POST", body: JSON.stringify({ phones }) }
       );
       if (res.results) {
-        setWaCheckMap((prev) => ({ ...prev, ...res.results }));
+        const merged = { ...waCheckMap, ...res.results };
+        setWaCheckMap(merged);
+        // Remove automaticamente da seleção qualquer número que não tenha WhatsApp ativo
+        setSelectedIdx((prev) => {
+          const next = new Set<number>();
+          for (const item of basePhoneLeads) {
+            if (prev.has(item.idx) && merged[item.digits] !== false) {
+              next.add(item.idx);
+            }
+          }
+          return next;
+        });
         const okTot = Object.values(res.results).filter(Boolean).length;
         setConnMsg(
           `Validação concluída: ${okTot} de ${Object.keys(res.results).length} números possuem WhatsApp ativo!`
@@ -974,37 +985,62 @@ function WhatsAppInner() {
           </div>
 
           {/* Barra de seleção em lote logo acima da lista */}
-          {phoneLeads.length > 0 && (
-            <div className="px-4 py-2 bg-slate-50/80 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <span className="text-slate-500 font-medium">
-                Exibindo <strong className="text-slate-800">{phoneLeads.length}</strong> empresa{phoneLeads.length === 1 ? "" : "s"}
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={pendingCount === 0}
-                  onClick={() =>
-                    setSelectedIdx(new Set(phoneLeads.filter((x) => !x.sentInfo).map((x) => x.idx)))
-                  }
-                  className="font-semibold text-blue-600 hover:text-blue-700 hover:underline disabled:opacity-40"
-                >
-                  Selecionar pendentes visíveis
-                </button>
-                {selectedIdx.size > 0 && (
-                  <>
-                    <span className="text-slate-300">·</span>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedIdx(new Set())}
-                      className="font-semibold text-slate-500 hover:text-slate-800 hover:underline"
-                    >
-                      Limpar seleção
-                    </button>
-                  </>
-                )}
+          {phoneLeads.length > 0 && (() => {
+            const visibleWaOkPending = phoneLeads.filter(
+              (x) => !x.sentInfo && waCheckMap[x.digits] === true
+            );
+            return (
+              <div className="px-4 py-2 bg-slate-50/80 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span className="text-slate-500 font-medium">
+                  Exibindo <strong className="text-slate-800">{phoneLeads.length}</strong> empresa{phoneLeads.length === 1 ? "" : "s"}
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {visibleWaOkPending.length > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedIdx(new Set(visibleWaOkPending.map((x) => x.idx)))
+                        }
+                        className="font-bold text-emerald-700 hover:text-emerald-800 hover:underline"
+                      >
+                        Selecionar só WA OK ({visibleWaOkPending.length})
+                      </button>
+                      <span className="text-slate-300">·</span>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    disabled={pendingCount === 0}
+                    onClick={() =>
+                      setSelectedIdx(
+                        new Set(
+                          phoneLeads
+                            .filter((x) => !x.sentInfo && waCheckMap[x.digits] !== false)
+                            .map((x) => x.idx)
+                        )
+                      )
+                    }
+                    className="font-semibold text-blue-600 hover:text-blue-700 hover:underline disabled:opacity-40"
+                  >
+                    Selecionar pendentes visíveis
+                  </button>
+                  {selectedIdx.size > 0 && (
+                    <>
+                      <span className="text-slate-300">·</span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedIdx(new Set())}
+                        className="font-semibold text-slate-500 hover:text-slate-800 hover:underline"
+                      >
+                        Limpar seleção
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {jobs.length === 0 ? (
             <div className="py-12 px-6 text-center space-y-2">
