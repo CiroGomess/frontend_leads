@@ -1013,11 +1013,14 @@ function ConversasInner() {
                     <ContactAvatar name={c.name} avatar={c.avatar} isLead={c.is_lead} />
 
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-slate-900 truncate">
+                      <div className="flex items-start justify-between gap-2">
+                        <span
+                          title={c.name}
+                          className="text-xs font-bold text-slate-900 leading-snug break-words line-clamp-2"
+                        >
                           {c.name}
                         </span>
-                        <span className="text-[10px] font-mono text-slate-400 shrink-0">
+                        <span className="text-[10px] font-mono text-slate-400 shrink-0 pt-0.5">
                           {formatTime(c.timestamp)}
                         </span>
                       </div>
