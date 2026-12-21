@@ -183,6 +183,29 @@ function ContactAvatar({
   );
 }
 
+function isMediaMessage(text: string): boolean {
+  return (
+    text.startsWith("[Áudio]") ||
+    text.startsWith("[Imagem]") ||
+    text.startsWith("[Vídeo]") ||
+    text.startsWith("[Figurinha]") ||
+    text.startsWith("[Documento") ||
+    text.startsWith("[Arquivo:") ||
+    text.startsWith("[Localização]")
+  );
+}
+
+function dataUrlToBlobUrl(dataUrl: string): string {
+  const [header, b64] = dataUrl.split(",", 2);
+  if (!b64) return dataUrl;
+  const mimeMatch = header.match(/data:([^;]+)/);
+  const mime = mimeMatch ? mimeMatch[1] : "application/octet-stream";
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return URL.createObjectURL(new Blob([bytes], { type: mime }));
+}
+
 function MediaBubble({
   msg,
   phone,
@@ -192,12 +215,24 @@ function MediaBubble({
 }) {
   const isAudio = msg.text.startsWith("[Áudio]");
   const isImage = msg.text.startsWith("[Imagem]");
+  const isSticker = msg.text.startsWith("[Figurinha]");
   const isVideo = msg.text.startsWith("[Vídeo]");
-  const caption = msg.text.replace(/^\[(Áudio|Imagem|Vídeo)\]\s*/, "").trim();
+  const isDoc = msg.text.startsWith("[Documento") || msg.text.startsWith("[Arquivo:");
+  const isLocation = msg.text.startsWith("[Localização]");
+
+  const docNameMatch = msg.text.match(/^\[(?:Documento|Arquivo):\s*([^\]]+)\]/);
+  const parsedDocName = docNameMatch ? docNameMatch[1].trim() : "";
+  const caption = msg.text
+    .replace(/^\[(Áudio|Imagem|Vídeo|Figurinha|Localização)\]\s*/, "")
+    .replace(/^\[(?:Documento|Arquivo)(?::[^\]]*)?\]\s*/, "")
+    .trim();
 
   const [dataUrl, setDataUrl] = useState<string>("");
-  const [loading, setLoading] = useState<boolean>(true);
+  const [mimetype, setMimetype] = useState<string>("");
+  const [serverFilename, setServerFilename] = useState<string>("");
+  const [loading, setLoading] = useState<boolean>(!isLocation);
   const [failed, setFailed] = useState<boolean>(false);
+  const [lightboxOpen, setLightboxOpen] = useState<boolean>(false);
 
   async function fetchMedia() {
     setLoading(true);
@@ -208,11 +243,16 @@ function MediaBubble({
         phone,
         from_me: msg.from_me ? "1" : "0",
       });
-      const res = await apiFetch<{ ok: boolean; data_url?: string }>(
-        `/api/v1/whatsapp/media?${params.toString()}`
-      );
+      const res = await apiFetch<{
+        ok: boolean;
+        data_url?: string;
+        mimetype?: string;
+        filename?: string;
+      }>(`/api/v1/whatsapp/media?${params.toString()}`);
       if (res.ok && res.data_url) {
         setDataUrl(res.data_url);
+        setMimetype(res.mimetype || "");
+        if (res.filename) setServerFilename(res.filename);
       } else {
         setFailed(true);
       }
@@ -224,6 +264,7 @@ function MediaBubble({
   }
 
   useEffect(() => {
+    if (isLocation) return;
     if (!msg.id || msg.id.startsWith("local-") || msg.id.startsWith("dispatch-")) {
       setLoading(false);
       setFailed(true);
@@ -231,14 +272,43 @@ function MediaBubble({
     }
     fetchMedia();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [msg.id, phone]);
+  }, [msg.id, phone, isLocation]);
+
+  if (isLocation) {
+    const coordMatch = caption.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
+    const mapsUrl = coordMatch
+      ? `https://www.google.com/maps?q=${coordMatch[1]},${coordMatch[2]}`
+      : "";
+    return (
+      <div className="space-y-1 text-xs">
+        <div className="font-semibold">📍 Localização recebida</div>
+        {caption && <div className="opacity-90">{caption}</div>}
+        {mapsUrl && (
+          <a
+            href={mapsUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-block underline font-semibold mt-0.5"
+          >
+            Abrir no Google Maps
+          </a>
+        )}
+      </div>
+    );
+  }
 
   if (loading) {
     return (
       <div className="flex items-center gap-2 text-xs opacity-80 py-1">
         <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
         <span>
-          {isAudio ? "Carregando áudio…" : isImage ? "Carregando imagem…" : "Carregando vídeo…"}
+          {isAudio
+            ? "Carregando áudio…"
+            : isImage || isSticker
+            ? "Carregando imagem…"
+            : isVideo
+            ? "Carregando vídeo…"
+            : "Carregando documento…"}
         </span>
       </div>
     );
@@ -246,20 +316,37 @@ function MediaBubble({
 
   if (failed || !dataUrl) {
     return (
-      <div className="space-y-1">
-        <div className="flex items-center gap-2 text-xs">
-          <span>{msg.text}</span>
-          <button
-            type="button"
-            onClick={fetchMedia}
-            className="underline text-[11px] opacity-80 hover:opacity-100"
-          >
-            Tentar novamente
-          </button>
-        </div>
+      <div className="flex items-center gap-2 text-xs">
+        <span>{msg.text}</span>
+        <button
+          type="button"
+          onClick={fetchMedia}
+          className="underline text-[11px] opacity-80 hover:opacity-100"
+        >
+          Tentar novamente
+        </button>
       </div>
     );
   }
+
+  function handleOpenOrDownload(download: boolean) {
+    const blobUrl = dataUrlToBlobUrl(dataUrl);
+    const a = document.createElement("a");
+    a.href = blobUrl;
+    if (download) {
+      a.download = parsedDocName || serverFilename || "documento";
+    } else {
+      a.target = "_blank";
+      a.rel = "noreferrer";
+    }
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+  }
+
+  const finalDocName = parsedDocName || serverFilename || "Documento anexado";
+  const isPdf = mimetype.includes("pdf") || finalDocName.toLowerCase().endsWith(".pdf");
 
   return (
     <div className="space-y-1.5">
@@ -271,15 +358,62 @@ function MediaBubble({
           className="h-9 w-64 max-w-full rounded-lg"
         />
       )}
-      {isImage && (
-        <a href={dataUrl} target="_blank" rel="noreferrer" className="block">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={dataUrl}
-            alt={caption || "Imagem recebida"}
-            className="max-h-64 max-w-full rounded-xl object-contain"
-          />
-        </a>
+      {(isImage || isSticker) && (
+        <>
+          <button
+            type="button"
+            onClick={() => setLightboxOpen(true)}
+            className="block text-left group relative"
+            title="Clique para ampliar"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={dataUrl}
+              alt={caption || "Imagem"}
+              className={`${
+                isSticker ? "max-h-36" : "max-h-64"
+              } max-w-full rounded-xl object-contain cursor-zoom-in`}
+            />
+          </button>
+          {lightboxOpen && (
+            <div
+              className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4"
+              onClick={() => setLightboxOpen(false)}
+            >
+              <div
+                className="relative max-w-4xl max-h-[90vh] flex flex-col items-center gap-3"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center gap-2 self-end">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenOrDownload(true)}
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold"
+                  >
+                    <ArrowDownToLine className="w-3.5 h-3.5" />
+                    Baixar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLightboxOpen(false)}
+                    className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 text-white"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={dataUrl}
+                  alt={caption || "Imagem ampliada"}
+                  className="max-h-[80vh] max-w-full rounded-xl object-contain shadow-2xl"
+                />
+                {caption && (
+                  <p className="text-xs text-slate-200 max-w-xl text-center">{caption}</p>
+                )}
+              </div>
+            </div>
+          )}
+        </>
       )}
       {isVideo && (
         <video
@@ -288,6 +422,49 @@ function MediaBubble({
           src={dataUrl}
           className="max-h-64 max-w-full rounded-xl"
         />
+      )}
+      {isDoc && (
+        <div
+          className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 border ${
+            msg.from_me
+              ? "bg-emerald-700/50 border-emerald-400/30 text-white"
+              : "bg-slate-50 border-slate-200 text-slate-800"
+          }`}
+        >
+          <div className="min-w-0">
+            <div className="text-xs font-bold truncate max-w-[210px]">{finalDocName}</div>
+            <div className="text-[10px] opacity-75">
+              {isPdf ? "Documento PDF" : mimetype || "Arquivo anexado"}
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isPdf && (
+              <button
+                type="button"
+                onClick={() => handleOpenOrDownload(false)}
+                className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold transition ${
+                  msg.from_me
+                    ? "bg-white/20 hover:bg-white/30 text-white"
+                    : "bg-blue-600 hover:bg-blue-700 text-white"
+                }`}
+              >
+                Abrir
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => handleOpenOrDownload(true)}
+              title="Baixar arquivo"
+              className={`inline-flex items-center justify-center w-7 h-7 rounded-lg transition ${
+                msg.from_me
+                  ? "bg-white/20 hover:bg-white/30 text-white"
+                  : "bg-slate-200 hover:bg-slate-300 text-slate-700"
+              }`}
+            >
+              <ArrowDownToLine className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
       )}
       {caption && <div className="text-[13px] leading-relaxed">{caption}</div>}
     </div>
@@ -977,9 +1154,7 @@ function ConversasInner() {
                             : "bg-white text-slate-800 border border-slate-200/80 rounded-bl-sm"
                         }`}
                       >
-                        {m.text.startsWith("[Áudio]") ||
-                        m.text.startsWith("[Imagem]") ||
-                        m.text.startsWith("[Vídeo]") ? (
+                        {isMediaMessage(m.text) ? (
                           <MediaBubble msg={m} phone={activeChat.phone_digits} />
                         ) : (
                           <div>{m.text}</div>
