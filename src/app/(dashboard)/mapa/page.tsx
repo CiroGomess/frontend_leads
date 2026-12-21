@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  ArrowDownAZ,
   ExternalLink,
   Globe,
   Mail,
@@ -12,6 +13,7 @@ import {
   Phone,
   Search,
   Star,
+  X,
 } from "lucide-react";
 import { JobItem, LeadRow, apiFetch } from "@/lib/api";
 import type { GeoCompany } from "@/components/CompaniesMap";
@@ -36,6 +38,7 @@ function MapaInner() {
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
   const [filterMode, setFilterMode] = useState<FilterMode>("all");
+  const [sortByName, setSortByName] = useState(false);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
 
   useEffect(() => {
@@ -80,13 +83,18 @@ function MapaInner() {
       if (filterMode === "has_phone" && !hasPhone) return;
 
       if (q) {
-        const hay = `${row.title || ""} ${row.category || ""} ${row.address || ""}`.toLowerCase();
+        const hay = `${row.title || ""} ${row.category || ""} ${row.address || ""} ${row.phone || ""}`.toLowerCase();
         if (!hay.includes(q)) return;
       }
       out.push({ idx, lat, lon, row });
     });
+    if (sortByName) {
+      out.sort((a, b) =>
+        (a.row.title || "").localeCompare(b.row.title || "", "pt-BR", { sensitivity: "base" })
+      );
+    }
     return out;
-  }, [rows, query, filterMode]);
+  }, [rows, query, filterMode, sortByName]);
 
   return (
     <div className="space-y-5">
@@ -190,10 +198,46 @@ function MapaInner() {
         <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-5 items-start">
           {/* Lista lateral clicável */}
           <div className="rounded-2xl bg-white border border-slate-200/90 shadow-xs overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-100 text-xs font-bold uppercase tracking-wider text-slate-400">
-              Empresas ({geoCompanies.length})
+            <div className="p-3.5 border-b border-slate-100 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Empresas ({geoCompanies.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSortByName((v) => !v)}
+                  title="Ordenar empresas por nome (A–Z)"
+                  className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-[11px] font-semibold transition ${
+                    sortByName
+                      ? "bg-blue-600 border-blue-600 text-white"
+                      : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                  }`}
+                >
+                  <ArrowDownAZ className="w-3.5 h-3.5" />
+                  A–Z
+                </button>
+              </div>
+              <div className="flex items-center h-9 px-3 gap-2 rounded-xl bg-slate-50 border border-slate-200 focus-within:bg-white focus-within:border-blue-600 transition">
+                <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Filtrar por nome, rua ou telefone…"
+                  className="bg-transparent text-xs text-slate-900 placeholder:text-slate-400 outline-none w-full"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery("")}
+                    aria-label="Limpar busca"
+                    className="text-slate-400 hover:text-slate-700"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="max-h-[585px] overflow-y-auto divide-y divide-slate-100">
+            <div className="max-h-[545px] overflow-y-auto divide-y divide-slate-100">
               {geoCompanies.map((c) => {
                 const r = c.row;
                 const isSel = c.idx === selectedIdx;
