@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowDownToLine,
   Bot,
@@ -12,12 +13,17 @@ import {
   MessagesSquare,
   PanelRightClose,
   PanelRightOpen,
+  Paperclip,
   Phone,
+  Plus,
   QrCode,
   RefreshCw,
   Search,
   Send,
   Sparkles,
+  Trash2,
+  X,
+  Zap,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 
@@ -48,6 +54,23 @@ interface AiReplySuggestion {
   resposta: string;
   model?: string;
 }
+
+interface QuickReplyItem {
+  id: string;
+  shortcut: string;
+  title: string;
+  content: string;
+}
+
+const CRM_STAGE_OPTS = [
+  { key: "novo", label: "Novo Lead" },
+  { key: "abordado", label: "Abordado" },
+  { key: "respondeu", label: "Respondeu" },
+  { key: "reuniao", label: "Reunião" },
+  { key: "proposta", label: "Proposta" },
+  { key: "fechado", label: "Fechado" },
+  { key: "perdido", label: "Perdido" },
+];
 
 const GOAL_OPTIONS = [
   { key: "converter", label: "Converter / Avançar", prompt: "Avançar a conversa e conduzir o cliente para aceitar ver um exemplo ou proposta." },
@@ -115,20 +138,31 @@ function ContactAvatar({
   );
 }
 
-export default function ConversasPage() {
+function ConversasInner() {
+  const searchParams = useSearchParams();
+  const initialPhone = searchParams.get("phone") || "";
   const [connected, setConnected] = useState<boolean | null>(null);
   const [chats, setChats] = useState<ChatItem[]>([]);
   const [loadingChats, setLoadingChats] = useState(true);
 
   const [tab, setTab] = useState<"leads" | "all">("leads");
   const [searchQ, setSearchQ] = useState("");
-  const [activePhone, setActivePhone] = useState<string>("");
+  const [activePhone, setActivePhone] = useState<string>(initialPhone);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [replyText, setReplyText] = useState("");
   const [sending, setSending] = useState(false);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
   const [sendError, setSendError] = useState("");
+
+  // Respostas rápidas (atalho /) + etapa CRM
+  const [quickReplies, setQuickReplies] = useState<QuickReplyItem[]>([]);
+  const [showQrModal, setShowQrModal] = useState(false);
+  const [newQrShortcut, setNewQrShortcut] = useState("");
+  const [newQrTitle, setNewQrTitle] = useState("");
+  const [newQrContent, setNewQrContent] = useState("");
+  const [crmStageMap, setCrmStageMap] = useState<Record<string, string>>({});
 
   // Copiloto IA (painel direito)
   const [showAiPanel, setShowAiPanel] = useState(true);
@@ -142,7 +176,26 @@ export default function ConversasPage() {
 
   const endRef = useRef<HTMLDivElement | null>(null);
   const replyInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const prevMsgCount = useRef(0);
+
+  async function loadQuickReplies() {
+    try {
+      const res = await apiFetch<{ items: QuickReplyItem[] }>("/api/v1/quick-replies");
+      setQuickReplies(Array.isArray(res.items) ? res.items : []);
+    } catch {}
+  }
+
+  async function loadCrmStages() {
+    try {
+      const res = await apiFetch<{ deals: { phone_digits: string; stage: string }[] }>(
+        "/api/v1/crm/deals"
+      );
+      const map: Record<string, string> = {};
+      for (const d of res.deals || []) map[d.phone_digits] = d.stage;
+      setCrmStageMap(map);
+    } catch {}
+  }
 
   useEffect(() => {
     try {
@@ -150,6 +203,8 @@ export default function ConversasPage() {
       if (cfg.offer) setSavedOffer(cfg.offer);
       if (cfg.tone) setSavedTone(cfg.tone);
     } catch {}
+    loadQuickReplies();
+    loadCrmStages();
   }, []);
 
   async function loadChats(silent = false) {
@@ -282,6 +337,98 @@ export default function ConversasPage() {
       replyInputRef.current?.focus();
     }, 30);
   }
+
+  async function handleChangeCrmStage(nextStage: string) {
+    if (!activeChat) return;
+    setCrmStageMap((prev) => ({ ...prev, [activeChat.phone_digits]: nextStage }));
+    try {
+      await apiFetch("/api/v1/crm/deals", {
+        method: "POST",
+        body: JSON.stringify({
+          phone_digits: activeChat.phone_digits,
+          company_name: activeChat.name,
+          stage: nextStage,
+        }),
+      });
+    } catch {}
+  }
+
+  async function handleFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !activePhone) return;
+    if (file.size > 8 * 1024 * 1024) {
+      setSendError("Arquivo muito grande. Envie imagens ou PDFs de até 8 MB.");
+      return;
+    }
+    setUploadingMedia(true);
+    setSendError("");
+    try {
+      const b64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Falha ao ler arquivo."));
+        reader.readAsDataURL(file);
+      });
+      const isImg = file.type.startsWith("image/");
+      await apiFetch("/api/v1/whatsapp/send-media", {
+        method: "POST",
+        body: JSON.stringify({
+          phone: activePhone,
+          media_base64: b64,
+          mediatype: isImg ? "image" : "document",
+          mimetype: file.type || (isImg ? "image/png" : "application/pdf"),
+          filename: file.name,
+          caption: replyText.trim(),
+        }),
+      });
+      setReplyText("");
+      setTimeout(() => {
+        loadMessages(activePhone, true);
+        loadChats(true);
+      }, 600);
+    } catch (err) {
+      setSendError(err instanceof Error ? err.message : "Erro ao enviar anexo.");
+    } finally {
+      setUploadingMedia(false);
+    }
+  }
+
+  async function handleAddQuickReply(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newQrShortcut.trim() || !newQrContent.trim()) return;
+    try {
+      await apiFetch("/api/v1/quick-replies", {
+        method: "POST",
+        body: JSON.stringify({
+          shortcut: newQrShortcut.trim(),
+          title: newQrTitle.trim() || newQrShortcut.trim(),
+          content: newQrContent.trim(),
+        }),
+      });
+      setNewQrShortcut("");
+      setNewQrTitle("");
+      setNewQrContent("");
+      loadQuickReplies();
+    } catch {}
+  }
+
+  async function handleDeleteQuickReply(id: string) {
+    try {
+      await apiFetch(`/api/v1/quick-replies?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      loadQuickReplies();
+    } catch {}
+  }
+
+  const slashQuery = replyText.startsWith("/") ? replyText.slice(1).toLowerCase() : null;
+  const matchedQuickReplies = useMemo(() => {
+    if (slashQuery === null) return [];
+    return quickReplies.filter(
+      (q) =>
+        q.shortcut.toLowerCase().includes(slashQuery) ||
+        q.title.toLowerCase().includes(slashQuery)
+    );
+  }, [quickReplies, slashQuery]);
 
   async function handleSendReply(e?: React.FormEvent) {
     if (e) e.preventDefault();
@@ -507,6 +654,18 @@ export default function ConversasPage() {
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <select
+                    value={crmStageMap[activeChat.phone_digits] || "abordado"}
+                    onChange={(e) => handleChangeCrmStage(e.target.value)}
+                    title="Etapa no Funil CRM"
+                    className="h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:border-blue-600"
+                  >
+                    {CRM_STAGE_OPTS.map((s) => (
+                      <option key={s.key} value={s.key}>
+                        CRM: {s.label}
+                      </option>
+                    ))}
+                  </select>
                   <button
                     type="button"
                     onClick={() => loadMessages(activeChat.phone_digits, false)}
@@ -586,43 +745,113 @@ export default function ConversasPage() {
                 </div>
               )}
 
-              {/* Campo de resposta (envio sempre manual pelo usuário) */}
-              <form
-                onSubmit={handleSendReply}
-                className="p-3.5 bg-white border-t border-slate-200/80 flex items-end gap-2.5"
-              >
-                <textarea
-                  ref={replyInputRef}
-                  rows={2}
-                  value={replyText}
-                  disabled={!connected || sending}
-                  onChange={(e) => setReplyText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSendReply();
+              {/* Campo de resposta + Anexar mídia + Atalhos / */}
+              <div className="relative bg-white border-t border-slate-200/80">
+                {slashQuery !== null && (
+                  <div className="absolute bottom-full left-3 right-3 mb-2 rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden z-30">
+                    <div className="px-3 py-2 bg-slate-50 border-b border-slate-100 flex items-center justify-between text-[11px] font-semibold text-slate-600">
+                      <span className="inline-flex items-center gap-1">
+                        <Zap className="w-3 h-3 text-amber-500" />
+                        Respostas rápidas (clique para inserir)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowQrModal(true)}
+                        className="text-blue-600 hover:underline"
+                      >
+                        Gerenciar
+                      </button>
+                    </div>
+                    <div className="max-h-48 overflow-y-auto divide-y divide-slate-100">
+                      {matchedQuickReplies.map((qr) => (
+                        <button
+                          key={qr.id}
+                          type="button"
+                          onClick={() => applySuggestionToInput(qr.content)}
+                          className="w-full text-left px-3 py-2 hover:bg-blue-50 transition"
+                        >
+                          <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                            <span className="font-mono text-blue-600">/{qr.shortcut}</span>
+                            <span className="font-medium text-slate-600">{qr.title}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                            {qr.content}
+                          </div>
+                        </button>
+                      ))}
+                      {matchedQuickReplies.length === 0 && (
+                        <div className="px-3 py-3 text-xs text-slate-400">
+                          Nenhum atalho encontrado para &ldquo;/{slashQuery}&rdquo;.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <form onSubmit={handleSendReply} className="p-3.5 flex items-end gap-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*,.pdf,.doc,.docx"
+                    onChange={handleFileSelected}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={!connected || uploadingMedia}
+                    onClick={() => fileInputRef.current?.click()}
+                    title="Anexar imagem ou PDF (proposta/portfólio)"
+                    className="inline-flex items-center justify-center w-[42px] h-[42px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 shrink-0 disabled:opacity-50 transition"
+                  >
+                    {uploadingMedia ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Paperclip className="w-4 h-4" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowQrModal(true)}
+                    title="Respostas rápidas (ou digite / no campo)"
+                    className="inline-flex items-center justify-center w-[42px] h-[42px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-amber-50 hover:text-amber-600 text-slate-600 shrink-0 transition"
+                  >
+                    <Zap className="w-4 h-4" />
+                  </button>
+
+                  <textarea
+                    ref={replyInputRef}
+                    rows={2}
+                    value={replyText}
+                    disabled={!connected || sending}
+                    onChange={(e) => setReplyText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        handleSendReply();
+                      }
+                    }}
+                    placeholder={
+                      connected
+                        ? `Responder ${activeChat.name}… (digite / para atalhos)`
+                        : "Conecte seu WhatsApp para responder…"
                     }
-                  }}
-                  placeholder={
-                    connected
-                      ? `Digite ou use a sugestão da IA para responder ${activeChat.name}…`
-                      : "Conecte seu WhatsApp para responder…"
-                  }
-                  className="flex-1 min-h-[44px] max-h-32 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-emerald-600 text-sm text-slate-900 placeholder:text-slate-400 outline-none resize-none disabled:opacity-60"
-                />
-                <button
-                  type="submit"
-                  disabled={!connected || sending || !replyText.trim()}
-                  className="inline-flex items-center justify-center gap-1.5 h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs disabled:opacity-50 transition shrink-0"
-                >
-                  {sending ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Send className="w-4 h-4" />
-                  )}
-                  Enviar
-                </button>
-              </form>
+                    className="flex-1 min-h-[44px] max-h-32 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-emerald-600 text-sm text-slate-900 placeholder:text-slate-400 outline-none resize-none disabled:opacity-60"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!connected || sending || !replyText.trim()}
+                    className="inline-flex items-center justify-center gap-1.5 h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs disabled:opacity-50 transition shrink-0"
+                  >
+                    {sending ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Send className="w-4 h-4" />
+                    )}
+                    Enviar
+                  </button>
+                </form>
+              </div>
             </>
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center text-center p-8 space-y-2.5">
@@ -772,6 +1001,107 @@ export default function ConversasPage() {
           </aside>
         )}
       </section>
+
+      {/* Modal de Gerenciamento de Respostas Rápidas (/) */}
+      {showQrModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4"
+          onClick={() => setShowQrModal(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Zap className="w-4 h-4 text-amber-500" />
+                <h3 className="font-display text-sm font-bold text-slate-900">
+                  Respostas rápidas (digite / no chat)
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowQrModal(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+              <div className="space-y-2">
+                {quickReplies.map((qr) => (
+                  <div
+                    key={qr.id}
+                    className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-start justify-between gap-3"
+                  >
+                    <div
+                      className="min-w-0 flex-1 cursor-pointer"
+                      onClick={() => {
+                        applySuggestionToInput(qr.content);
+                        setShowQrModal(false);
+                      }}
+                    >
+                      <div className="flex items-center gap-2 text-xs font-bold">
+                        <span className="font-mono text-blue-600">/{qr.shortcut}</span>
+                        <span className="text-slate-800">{qr.title}</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">{qr.content}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteQuickReply(qr.id)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <form onSubmit={handleAddQuickReply} className="pt-3 border-t border-slate-100 space-y-2.5">
+                <div className="text-xs font-bold text-slate-800">Criar novo atalho</div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <input
+                    value={newQrShortcut}
+                    onChange={(e) => setNewQrShortcut(e.target.value)}
+                    placeholder="Atalho (ex.: pix)"
+                    className="h-9 px-3 rounded-lg bg-slate-50 border border-slate-200 font-mono text-xs outline-none focus:bg-white focus:border-blue-600"
+                  />
+                  <input
+                    value={newQrTitle}
+                    onChange={(e) => setNewQrTitle(e.target.value)}
+                    placeholder="Título (ex.: Chave Pix)"
+                    className="h-9 px-3 rounded-lg bg-slate-50 border border-slate-200 text-xs outline-none focus:bg-white focus:border-blue-600"
+                  />
+                </div>
+                <textarea
+                  rows={2}
+                  value={newQrContent}
+                  onChange={(e) => setNewQrContent(e.target.value)}
+                  placeholder="Texto completo que será inserido no chat…"
+                  className="w-full p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs outline-none focus:bg-white focus:border-blue-600"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Salvar atalho
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+export default function ConversasPage() {
+  return (
+    <Suspense fallback={<div className="text-sm text-slate-500">Carregando conversas…</div>}>
+      <ConversasInner />
+    </Suspense>
   );
 }

@@ -4,10 +4,13 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  ArrowUpDown,
   Bot,
   CheckCircle2,
   ChevronDown,
   Clock,
+  Cloud,
+  Flame,
   Globe,
   Layers,
   Loader2,
@@ -19,12 +22,14 @@ import {
   RotateCcw,
   Search,
   Send,
+  ShieldCheck,
   Sparkles,
   Square,
   X,
   XCircle,
 } from "lucide-react";
 import { JobItem, LeadRow, apiFetch } from "@/lib/api";
+import { computeLeadScore } from "@/lib/leadScore";
 import { ConfirmModal } from "@/components/ConfirmModal";
 
 interface EvoStatus {
@@ -60,6 +65,20 @@ interface SentRecord {
   job_id: string;
   lead_title: string;
   sent_at: string;
+}
+
+interface BgCampaign {
+  id: string;
+  name: string;
+  status: string;
+  total: number;
+  done: number;
+  sent_ok: number;
+  failed: number;
+  batch_cur: number;
+  batch_total: number;
+  status_text: string;
+  created_at: string;
 }
 
 type SendState = "idle" | "analyzing" | "sending" | "sent" | "error";
@@ -115,9 +134,15 @@ function WhatsAppInner() {
   const [filterQ, setFilterQ] = useState("");
   const [statusFilter, setStatusFilter] = useState<LeadStatusFilter>("pending");
   const [onlyNoSite, setOnlyNoSite] = useState(false);
+  const [onlyValidWa, setOnlyValidWa] = useState(false);
+  const [sortByScore, setSortByScore] = useState(true);
+  const [waCheckMap, setWaCheckMap] = useState<Record<string, boolean>>({});
+  const [checkingWa, setCheckingWa] = useState(false);
   const [selectedNiche, setSelectedNiche] = useState("__all__");
   const [sentHistory, setSentHistory] = useState<Record<string, SentRecord>>({});
   const [selectedIdx, setSelectedIdx] = useState<Set<number>>(new Set());
+  const [runInBackground, setRunInBackground] = useState(true);
+  const [bgCampaigns, setBgCampaigns] = useState<BgCampaign[]>([]);
   const [template, setTemplate] = useState(DEFAULT_TEMPLATE);
   const templateRef = useRef<HTMLTextAreaElement | null>(null);
   const [minDelaySec, setMinDelaySec] = useState(2);
@@ -197,9 +222,22 @@ function WhatsAppInner() {
     } catch {}
   }
 
+  async function refreshCampaigns() {
+    try {
+      const res = await apiFetch<{ campaigns: BgCampaign[] }>("/api/v1/whatsapp/campaigns");
+      setBgCampaigns(Array.isArray(res?.campaigns) ? res.campaigns : []);
+    } catch {}
+  }
+
   useEffect(() => {
     refreshAiStatus();
     refreshSentHistory();
+    refreshCampaigns();
+    const id = setInterval(() => {
+      refreshCampaigns();
+      refreshSentHistory();
+    }, 5000);
+    return () => clearInterval(id);
   }, []);
 
   useEffect(() => {
@@ -242,20 +280,69 @@ function WhatsAppInner() {
   }, [selectedJobId]);
 
   const basePhoneLeads = useMemo(() => {
-    return rows
+    const mapped = rows
       .map((row, idx) => {
         const digits = normalizePhoneDigits(row.phone);
         const sentInfo = digits ? sentHistory[digits] : undefined;
         const hasSite = Boolean((row.website || "").trim());
         const niche = (row.category || "").trim() || (row.input_id || "").trim() || "Sem categoria";
-        return { idx, row, digits, sentInfo, hasSite, niche };
+        const scoreInfo = computeLeadScore(row);
+        const waValid = digits && digits in waCheckMap ? waCheckMap[digits] : undefined;
+        return { idx, row, digits, sentInfo, hasSite, niche, scoreInfo, waValid };
       })
-      .filter(({ row, hasSite }) => {
+      .filter(({ row, hasSite, waValid }) => {
         if (!(row.phone || "").trim()) return false;
         if (onlyNoSite && hasSite) return false;
+        if (onlyValidWa && waValid !== true) return false;
         return true;
       });
-  }, [rows, sentHistory, onlyNoSite]);
+    if (sortByScore) {
+      mapped.sort((a, b) => b.scoreInfo.score - a.scoreInfo.score);
+    }
+    return mapped;
+  }, [rows, sentHistory, onlyNoSite, onlyValidWa, waCheckMap, sortByScore]);
+
+  const validWaCount = useMemo(
+    () => Object.values(waCheckMap).filter(Boolean).length,
+    [waCheckMap]
+  );
+
+  async function handleValidateWhatsApp() {
+    if (!status?.conectado) {
+      setConnMsg("Conecte seu WhatsApp via QR Code antes de validar os números.");
+      return;
+    }
+    const phones = rows
+      .map((r) => normalizePhoneDigits(r.phone))
+      .filter((d) => d.length >= 10);
+    if (!phones.length) return;
+    setCheckingWa(true);
+    setConnMsg("");
+    try {
+      const res = await apiFetch<{ ok: boolean; results: Record<string, boolean> }>(
+        "/api/v1/whatsapp/check-numbers",
+        { method: "POST", body: JSON.stringify({ phones }) }
+      );
+      if (res.results) {
+        setWaCheckMap((prev) => ({ ...prev, ...res.results }));
+        const okTot = Object.values(res.results).filter(Boolean).length;
+        setConnMsg(
+          `Validação concluída: ${okTot} de ${Object.keys(res.results).length} números possuem WhatsApp ativo!`
+        );
+      }
+    } catch (e) {
+      setConnMsg(e instanceof Error ? e.message : "Erro ao validar números na Evolution API.");
+    } finally {
+      setCheckingWa(false);
+    }
+  }
+
+  async function handleCancelCampaign(cid: string) {
+    try {
+      await apiFetch(`/api/v1/whatsapp/campaigns/${cid}/cancel`, { method: "POST" });
+      refreshCampaigns();
+    } catch {}
+  }
 
   const nicheOptions = useMemo(() => {
     const counts = new Map<string, number>();
@@ -436,6 +523,49 @@ function WhatsAppInner() {
       batchSize: safeBatch,
       batchPauseMin: safePauseMin,
     });
+
+    // Modo recomendado: fila em segundo plano no servidor (pode fechar a aba/PC!)
+    if (runInBackground) {
+      setDispatching(true);
+      try {
+        const curJob = jobs.find((j) => j.ID === selectedJobId);
+        await apiFetch("/api/v1/whatsapp/campaigns", {
+          method: "POST",
+          body: JSON.stringify({
+            name: `${curJob?.Name || "Campanha"} (${targets.length} empresas)`,
+            config: {
+              job_id: selectedJobId,
+              template,
+              use_ai: autoAiDispatch,
+              offer,
+              tone,
+              min_delay_sec: safeMin,
+              max_delay_sec: safeMax,
+              use_batches: useBatches,
+              batch_size: safeBatch,
+              batch_pause_min: safePauseMin,
+            },
+            targets: targets.map((t) => ({
+              phone: t.row.phone || "",
+              title: t.row.title || "",
+              custom_message: aiMap[t.idx]?.mensagem?.trim() || "",
+              lead: t.row,
+            })),
+          }),
+        });
+        setSelectedIdx(new Set());
+        setConnMsg(
+          `Campanha em segundo plano iniciada para ${targets.length} empresa(s)! Você pode navegar ou fechar a aba que o servidor continua enviando.`
+        );
+        refreshCampaigns();
+      } catch (err) {
+        setConnMsg(err instanceof Error ? err.message : "Erro ao iniciar campanha em segundo plano.");
+      } finally {
+        setDispatching(false);
+      }
+      return;
+    }
+
     setDispatching(true);
     setWaitBanner(null);
     cancelRef.current = false;
@@ -817,22 +947,70 @@ function WhatsAppInner() {
                 ))}
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setOnlyNoSite((v) => !v);
-                  setSelectedNiche("__all__");
-                  setSelectedIdx(new Set());
-                }}
-                className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border text-xs font-semibold transition ${
-                  onlyNoSite
-                    ? "bg-amber-500 border-amber-500 text-white shadow-xs"
-                    : "bg-amber-50/70 border-amber-200 text-amber-800 hover:bg-amber-100/70"
-                }`}
-              >
-                <Globe className="w-3.5 h-3.5" />
-                Só sem site ({noSiteTotal})
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={checkingWa || rows.length === 0}
+                  onClick={handleValidateWhatsApp}
+                  title="Verifica na Evolution API quais números têm WhatsApp ativo (elimina telefones fixos)"
+                  className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition disabled:opacity-50"
+                >
+                  {checkingWa ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                  )}
+                  {checkingWa ? "Validando…" : "Validar WhatsApp"}
+                </button>
+
+                {validWaCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOnlyValidWa((v) => !v);
+                      setSelectedIdx(new Set());
+                    }}
+                    className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-xl border text-xs font-semibold transition ${
+                      onlyValidWa
+                        ? "bg-emerald-600 border-emerald-600 text-white"
+                        : "bg-white border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                    }`}
+                  >
+                    Só WhatsApp ({validWaCount})
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setSortByScore((v) => !v)}
+                  title="Ordenar empresas pelo Score de Oportunidade (0-100)"
+                  className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-xl border text-xs font-semibold transition ${
+                    sortByScore
+                      ? "bg-blue-50 border-blue-200 text-blue-700"
+                      : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  <ArrowUpDown className="w-3 h-3" />
+                  Score
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOnlyNoSite((v) => !v);
+                    setSelectedNiche("__all__");
+                    setSelectedIdx(new Set());
+                  }}
+                  className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border text-xs font-semibold transition ${
+                    onlyNoSite
+                      ? "bg-amber-500 border-amber-500 text-white shadow-xs"
+                      : "bg-amber-50/70 border-amber-200 text-amber-800 hover:bg-amber-100/70"
+                  }`}
+                >
+                  <Globe className="w-3.5 h-3.5" />
+                  Só sem site ({noSiteTotal})
+                </button>
+              </div>
             </div>
 
             {/* Filtro por Nicho / Categoria da empresa */}
@@ -888,7 +1066,7 @@ function WhatsAppInner() {
             </div>
           ) : (
             <div className="max-h-[540px] overflow-y-auto divide-y divide-slate-100">
-              {phoneLeads.map(({ idx, row, sentInfo }) => {
+              {phoneLeads.map(({ idx, row, sentInfo, scoreInfo, waValid }) => {
                 const isAlreadySent = Boolean(sentInfo);
                 const checked = !isAlreadySent && selectedIdx.has(idx);
                 const st = sendMap[idx];
@@ -946,6 +1124,23 @@ function WhatsAppInner() {
                           {!(row.website || "").trim() && (
                             <span className="shrink-0 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-semibold">
                               Sem site
+                            </span>
+                          )}
+                          <span
+                            title={`Score de oportunidade comercial: ${scoreInfo.score}/100 (${scoreInfo.label})`}
+                            className={`shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold ${scoreInfo.badgeCls}`}
+                          >
+                            {scoreInfo.score >= 80 && <Flame className="w-2.5 h-2.5" />}
+                            {scoreInfo.score}
+                          </span>
+                          {waValid === true && (
+                            <span className="shrink-0 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-semibold">
+                              WA OK
+                            </span>
+                          )}
+                          {waValid === false && (
+                            <span className="shrink-0 px-1.5 py-0.5 rounded bg-red-50 text-red-600 text-[10px] font-semibold">
+                              Sem WA
                             </span>
                           )}
                         </div>
@@ -1278,16 +1473,30 @@ function WhatsAppInner() {
 
             {/* Rodapé de disparo — Cadência Anti-Ban (Intervalo aleatório + Lotes) */}
             <div className="pt-4 border-t border-slate-100 space-y-3.5">
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={autoAiDispatch}
-                  disabled={dispatching}
-                  onChange={(e) => setAutoAiDispatch(e.target.checked)}
-                  className="w-4 h-4 accent-violet-600"
-                />
-                Personalizar cada empresa com IA automaticamente no disparo
-              </label>
+              <div className="flex flex-col gap-2">
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={autoAiDispatch}
+                    disabled={dispatching}
+                    onChange={(e) => setAutoAiDispatch(e.target.checked)}
+                    className="w-4 h-4 accent-violet-600"
+                  />
+                  Personalizar cada empresa com IA automaticamente no disparo
+                </label>
+
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={runInBackground}
+                    disabled={dispatching}
+                    onChange={(e) => setRunInBackground(e.target.checked)}
+                    className="w-4 h-4 accent-blue-600"
+                  />
+                  <Cloud className="w-3.5 h-3.5 text-blue-600" />
+                  Disparar em segundo plano no servidor (pode fechar a aba)
+                </label>
+              </div>
 
               {/* Painel de Cadência Anti-Ban */}
               <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-3">
@@ -1492,6 +1701,74 @@ function WhatsAppInner() {
           </div>
         </div>
       </section>
+
+      {/* PAINEL DE CAMPANHAS EM SEGUNDO PLANO NO SERVIDOR */}
+      {bgCampaigns.length > 0 && (
+        <section className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Cloud className="w-4 h-4 text-blue-600" />
+              <h3 className="font-display text-sm font-bold text-slate-900">
+                Disparos em segundo plano no servidor
+              </h3>
+            </div>
+            <span className="text-[11px] text-slate-400">Atualiza automaticamente</span>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {bgCampaigns.slice(0, 6).map((c) => {
+              const pct = c.total ? Math.round((c.done / c.total) * 100) : 0;
+              return (
+                <div key={c.id} className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-bold text-slate-900 truncate">{c.name}</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          c.status === "working"
+                            ? "bg-amber-50 text-amber-700"
+                            : c.status === "done"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        {c.status === "working"
+                          ? `Em andamento · Lote ${c.batch_cur}/${c.batch_total}`
+                          : c.status === "done"
+                          ? "Concluída"
+                          : c.status === "cancelled"
+                          ? "Cancelada"
+                          : "Erro"}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500">{c.status_text}</div>
+                    <div className="flex items-center gap-3 max-w-md">
+                      <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                        <div
+                          className="h-full bg-emerald-600 transition-all"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="font-mono text-[11px] text-slate-500 shrink-0">
+                        {c.done}/{c.total} ({c.sent_ok} ok · {c.failed} erro)
+                      </span>
+                    </div>
+                  </div>
+                  {c.status === "working" && (
+                    <button
+                      type="button"
+                      onClick={() => handleCancelCampaign(c.id)}
+                      className="inline-flex items-center gap-1 h-8 px-3 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 text-xs font-semibold shrink-0"
+                    >
+                      <Square className="w-3 h-3 fill-current" />
+                      Parar
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <ConfirmModal
         open={confirmDisconnectOpen}

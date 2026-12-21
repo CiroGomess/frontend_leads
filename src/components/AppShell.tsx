@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
   ChevronRight,
   Home,
+  Kanban,
   LogOut,
   Map,
   MapPin,
@@ -19,7 +20,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { APP_NAME } from "@/lib/api";
+import { APP_NAME, apiFetch } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 
 const PAGE_HEADERS: Record<string, { title: string; sub: string }> = {
@@ -47,6 +48,10 @@ const PAGE_HEADERS: Record<string, { title: string; sub: string }> = {
     title: "Conversas WhatsApp",
     sub: "Acompanhe os leads disparados e responda os clientes diretamente por dentro do sistema.",
   },
+  "/crm": {
+    title: "Funil CRM",
+    sub: "Gerencie negociações em Kanban, acompanhe follow-ups (+24h) e valores em negociação.",
+  },
   "/usuarios": {
     title: "Usuários",
     sub: "Crie novas contas de clientes, ative, desative ou exclua acessos.",
@@ -57,10 +62,55 @@ const PAGE_HEADERS: Record<string, { title: string; sub: string }> = {
   },
 };
 
+function playNotificationBeep() {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(1174, ctx.currentTime + 0.12);
+    gain.gain.setValueAtTime(0.06, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.26);
+  } catch {}
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, loading, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const prevUnread = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    const checkUnread = () => {
+      apiFetch<{ count: number }>("/api/v1/whatsapp/unread")
+        .then((res) => {
+          if (!active) return;
+          const cnt = Number(res?.count || 0);
+          if (prevUnread.current !== null && cnt > prevUnread.current && pathname !== "/conversas") {
+            playNotificationBeep();
+          }
+          prevUnread.current = cnt;
+          setUnreadCount(cnt);
+        })
+        .catch(() => {});
+    };
+    checkUnread();
+    const id = setInterval(checkUnread, 8000);
+    return () => {
+      active = false;
+      clearInterval(id);
+    };
+  }, [user, pathname]);
 
   if (loading || !user) {
     return (
@@ -89,7 +139,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/mapa", label: "Mapa de Empresas", icon: Map },
     { href: "/analises", label: "Análises", icon: BarChart3 },
     { href: "/whatsapp", label: "WhatsApp (Evo API)", icon: MessageCircle },
-    { href: "/conversas", label: "Conversas", icon: MessagesSquare },
+    { href: "/conversas", label: "Conversas", icon: MessagesSquare, badge: unreadCount },
+    { href: "/crm", label: "Funil CRM", icon: Kanban },
   ];
 
   const isAdmin = user.role === "admin";
@@ -154,7 +205,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       active ? "text-white" : "text-slate-400"
                     }`}
                   />
-                  {item.label}
+                  <span className="flex-1 truncate">{item.label}</span>
+                  {"badge" in item && Number(item.badge) > 0 && (
+                    <span className="px-1.5 py-0.5 min-w-[20px] text-center rounded-full bg-emerald-500 text-white text-[10px] font-bold leading-none">
+                      {item.badge}
+                    </span>
+                  )}
                 </Link>
               );
             })}
