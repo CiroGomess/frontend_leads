@@ -696,10 +696,10 @@ function WhatsAppInner() {
 
   return (
     <div className="space-y-5">
-      {/* BARRA UNIFICADA DE CONEXÃO (EVOLUTION API + OPENROUTER IA) */}
+      {/* BARRA DE CONEXÃO WHATSAPP */}
       <section className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
         <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-          {/* Status lado a lado */}
+          {/* Status da conexão */}
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80">
               <MessageCircle
@@ -721,47 +721,10 @@ function WhatsAppInner() {
                 {status?.conectado ? status.numero || "Conectado" : "Desconectado"}
               </span>
             </div>
-
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80">
-              <Bot
-                className={`w-4 h-4 ${aiStatus?.configured ? "text-violet-600" : "text-amber-500"}`}
-              />
-              <span className="text-xs font-semibold text-slate-800">IA OpenRouter</span>
-              <span
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                  aiStatus?.configured
-                    ? "bg-violet-100 text-violet-700"
-                    : "bg-amber-100 text-amber-700"
-                }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    aiStatus?.configured ? "bg-violet-600" : "bg-amber-500"
-                  }`}
-                />
-                {aiStatus?.configured ? "Ativa" : "Sem chave"}
-              </span>
-            </div>
           </div>
 
           {/* Ações compactas */}
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowAiDrawer((v) => !v)}
-              className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border text-xs font-semibold transition ${
-                showAiDrawer
-                  ? "bg-violet-50 border-violet-300 text-violet-700"
-                  : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5 text-violet-600" />
-              Oferta &amp; IA
-              <ChevronDown
-                className={`w-3.5 h-3.5 transition-transform ${showAiDrawer ? "rotate-180" : ""}`}
-              />
-            </button>
-
             <button
               type="button"
               onClick={() => {
@@ -797,38 +760,6 @@ function WhatsAppInner() {
             )}
           </div>
         </div>
-
-        {/* Painel expansível: Oferta & Tom da IA */}
-        {showAiDrawer && (
-          <div className="px-5 py-4 bg-violet-50/40 border-t border-slate-100 grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-4 items-end">
-            <label className="block space-y-1.5 text-xs font-semibold text-slate-700">
-              <span>O que você oferece para essas empresas?</span>
-              <input
-                value={offer}
-                onChange={(e) => setOffer(e.target.value)}
-                onBlur={() => saveEvoCfg({ offer })}
-                placeholder="Ex.: Gestão de tráfego pago, criação de site e automação no WhatsApp"
-                className="w-full h-10 px-3.5 rounded-xl bg-white border border-slate-200 focus:border-violet-600 focus:ring-4 focus:ring-violet-600/10 text-xs font-normal text-slate-900 outline-none transition"
-              />
-            </label>
-            <label className="block space-y-1.5 text-xs font-semibold text-slate-700">
-              <span>Tom da abordagem</span>
-              <select
-                value={tone}
-                onChange={(e) => {
-                  const v = e.target.value as "consultivo" | "direto" | "amigavel";
-                  setTone(v);
-                  saveEvoCfg({ tone: v });
-                }}
-                className="w-full h-10 px-3 rounded-xl bg-white border border-slate-200 focus:border-violet-600 focus:ring-4 focus:ring-violet-600/10 text-xs font-semibold text-slate-900 outline-none transition"
-              >
-                <option value="consultivo">Consultivo (Especialista)</option>
-                <option value="direto">Direto ao ponto (Executivo)</option>
-                <option value="amigavel">Amigável (Conversa natural)</option>
-              </select>
-            </label>
-          </div>
-        )}
 
         {/* Mensagens de status / QR Code */}
         {connMsg && (

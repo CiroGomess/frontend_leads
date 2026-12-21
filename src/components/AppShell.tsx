@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  Bot,
   CalendarClock,
   ChevronRight,
   Home,
@@ -54,6 +55,10 @@ const PAGE_HEADERS: Record<string, { title: string; sub: string }> = {
   "/crm": {
     title: "Funil CRM",
     sub: "Gerencie negociações em Kanban, acompanhe follow-ups (+24h) e valores em negociação.",
+  },
+  "/agente-ia": {
+    title: "Agente IA",
+    sub: "Configure sua oferta e o tom de abordagem usados automaticamente pela inteligência artificial.",
   },
   "/usuarios": {
     title: "Usuários",
@@ -172,6 +177,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/whatsapp", label: "WhatsApp", icon: MessageCircle },
     { href: "/conversas", label: "Conversas", icon: MessagesSquare, badge: unreadCount },
     { href: "/crm", label: "Funil CRM", icon: Kanban, badge: taskAlertCount },
+    { href: "/agente-ia", label: "Agente IA", icon: Bot },
   ];
 
   const isAdmin = user.role === "admin";
