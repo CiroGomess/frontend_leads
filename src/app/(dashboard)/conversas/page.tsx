@@ -987,28 +987,20 @@ function ConversasInner() {
         </div>
       )}
 
-      {/* Container principal responsivo: Mobile (lista/chat) | Notebook (2 cols + drawer IA) | Desktop XL (3 cols) */}
-      <section
-        className={`relative rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden grid grid-cols-1 h-[calc(100dvh-170px)] min-h-[520px] ${
-          showChatList
-            ? showAiPanel
-              ? "lg:grid-cols-[250px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_296px]"
-              : "lg:grid-cols-[280px_minmax(0,1fr)]"
-            : showAiPanel
-            ? "lg:grid-cols-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_310px]"
-            : "lg:grid-cols-[minmax(0,1fr)]"
-        }`}
-      >
-        {/* COLUNA ESQUERDA: LISTA DE CONVERSAS */}
+      {/* Container principal responsivo com transições suaves de largura/slide nas laterais */}
+      <section className="relative rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden flex h-[calc(100dvh-170px)] min-h-[520px]">
+        {/* COLUNA ESQUERDA: LISTA DE CONVERSAS (recolhimento animado) */}
         <aside
-          className={`border-r border-slate-200/80 flex-col min-h-0 min-w-0 bg-white ${
-            !showChatList
-              ? "hidden"
-              : mobileView === "chat"
-              ? "hidden lg:flex"
-              : "flex"
+          aria-hidden={!showChatList}
+          className={`flex-col min-h-0 bg-white overflow-hidden shrink-0 transition-[width,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            mobileView === "chat" ? "hidden lg:flex" : "flex w-full"
+          } ${
+            showChatList
+              ? "lg:w-[272px] lg:opacity-100 lg:translate-x-0 lg:border-r lg:border-slate-200/80"
+              : "lg:w-0 lg:opacity-0 lg:-translate-x-3 lg:border-r-0 lg:pointer-events-none"
           }`}
         >
+          <div className="flex flex-col h-full min-h-0 w-full lg:w-[272px] shrink-0">
           <div className="p-3.5 border-b border-slate-100 space-y-2.5">
             <div className="flex items-center justify-between gap-1.5">
               <div className="inline-flex p-1 rounded-xl bg-slate-100 flex-1 min-w-0">
@@ -1202,11 +1194,12 @@ function ConversasInner() {
               })
             )}
           </div>
+          </div>
         </aside>
 
         {/* COLUNA CENTRAL: ÁREA DO BATE-PAPO */}
         <div
-          className={`flex-col min-h-0 min-w-0 bg-[#f0f4f8] ${
+          className={`flex-1 flex-col min-h-0 min-w-0 bg-[#f0f4f8] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             mobileView === "list" ? "hidden lg:flex" : "flex"
           }`}
         >
@@ -1700,14 +1693,22 @@ function ConversasInner() {
           )}
         </div>
 
-        {/* COLUNA DIREITA: COPILOTO DE CONVERSÃO COM IA (Drawer em < xl, 3ª coluna fixa em >= xl) */}
-        {showAiPanel && (
-          <>
-            <div
-              className="xl:hidden fixed inset-0 z-30 bg-slate-950/40 backdrop-blur-xs"
-              onClick={() => setShowAiPanel(false)}
-            />
-            <aside className="fixed xl:static inset-y-0 right-0 z-40 w-[310px] max-w-[90vw] xl:w-auto xl:max-w-none border-l border-slate-200/80 bg-white flex flex-col min-h-0 min-w-0 shadow-2xl xl:shadow-none">
+        {/* COLUNA DIREITA: COPILOTO DE CONVERSÃO COM IA (animação suave de slide/largura) */}
+        <div
+          onClick={() => setShowAiPanel(false)}
+          className={`xl:hidden fixed inset-0 z-30 bg-slate-950/40 backdrop-blur-xs transition-opacity duration-300 ${
+            showAiPanel ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+          }`}
+        />
+        <aside
+          aria-hidden={!showAiPanel}
+          className={`fixed xl:static inset-y-0 right-0 z-40 bg-white flex flex-col min-h-0 overflow-hidden shrink-0 shadow-2xl xl:shadow-none transition-[width,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            showAiPanel
+              ? "w-[310px] max-w-[90vw] translate-x-0 opacity-100 border-l border-slate-200/80 xl:w-[300px] xl:max-w-none"
+              : "w-[310px] max-w-[90vw] translate-x-full opacity-0 pointer-events-none xl:w-0 xl:translate-x-3 xl:border-l-0"
+          }`}
+        >
+          <div className="flex flex-col h-full min-h-0 w-[310px] max-w-[90vw] xl:w-[300px] shrink-0">
               <div className="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-8 h-8 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center shrink-0">
@@ -1845,9 +1846,8 @@ function ConversasInner() {
                 </>
               )}
             </div>
-          </aside>
-          </>
-        )}
+          </div>
+        </aside>
       </section>
 
       {/* Modal de Gerenciamento de Respostas Rápidas (/) */}
