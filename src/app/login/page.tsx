@@ -8,12 +8,32 @@ import {
   EyeOff,
   Loader2,
   Lock,
+  Mail,
   ShieldCheck,
   User,
 } from "lucide-react";
 import { API_BASE, APP_NAME, setAuthToken } from "@/lib/api";
 import { LoginHeroSvg } from "@/components/LoginHeroSvg";
 import prospexLogo from "@/assets/prospex-logo.png";
+
+const ROTATING_CHANNELS = [
+  {
+    text: "WhatsApp.",
+    gradient: "from-emerald-400 via-teal-300 to-cyan-300",
+  },
+  {
+    text: "E-mail.",
+    gradient: "from-blue-400 via-sky-300 to-indigo-300",
+  },
+  {
+    text: "Funil CRM.",
+    gradient: "from-violet-400 via-purple-300 to-blue-300",
+  },
+  {
+    text: "seu ritmo.",
+    gradient: "from-cyan-300 via-blue-300 to-emerald-300",
+  },
+];
 
 function GoogleMapsRealIcon({ className = "w-5 h-5" }: { className?: string }) {
   return (
@@ -74,6 +94,19 @@ export default function LoginPage() {
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [wordIdx, setWordIdx] = useState(0);
+  const [wordVisible, setWordVisible] = useState(true);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setWordVisible(false);
+      setTimeout(() => {
+        setWordIdx((prev) => (prev + 1) % ROTATING_CHANNELS.length);
+        setWordVisible(true);
+      }, 320);
+    }, 3000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     try {
@@ -145,15 +178,28 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* Conteúdo central: Headline limpa + Arte 3D + Ícones reais */}
-        <div className="relative z-10 max-w-xl space-y-6 my-6">
+        {/* Conteúdo central: Headline com palavra animada + SVG 3D + Manifesto */}
+        <div className="relative z-10 max-w-xl space-y-6 my-5">
           <div className="space-y-3">
-            <h1 className="font-display text-3xl xl:text-[40px] font-extrabold tracking-tight leading-[1.12] text-white">
-              Encontre clientes reais no mapa e converta no WhatsApp.
+            <h1 className="font-display text-3xl xl:text-[40px] font-extrabold tracking-tight leading-[1.14] text-white">
+              Encontre clientes reais no mapa e converta no{" "}
+              <span className="inline-block relative align-baseline">
+                <span
+                  className={`inline-block bg-gradient-to-r ${
+                    ROTATING_CHANNELS[wordIdx].gradient
+                  } bg-clip-text text-transparent transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    wordVisible
+                      ? "opacity-100 translate-y-0 blur-0"
+                      : "opacity-0 -translate-y-1.5 blur-[2px]"
+                  }`}
+                >
+                  {ROTATING_CHANNELS[wordIdx].text}
+                </span>
+              </span>
             </h1>
             <p className="text-slate-300/90 text-sm xl:text-[15px] leading-relaxed">
               Mapeie empresas por região, valide contatos ativos e conduza cada
-              negociação do primeiro contato até o fechamento no Funil CRM.
+              negociação do primeiro contato até o fechamento.
             </p>
           </div>
 
@@ -162,48 +208,39 @@ export default function LoginPage() {
             <LoginHeroSvg className="w-full max-w-[490px] h-auto drop-shadow-[0_20px_45px_rgba(37,99,235,0.28)]" />
           </div>
 
-          {/* 3 módulos com ícones oficiais reais */}
-          <div className="grid grid-cols-3 gap-3">
-            <div className="flex items-center gap-2.5 px-3.5 py-3 rounded-xl bg-white/[0.04] border border-white/[0.08] backdrop-blur-sm">
-              <div className="w-9 h-9 rounded-lg bg-white flex items-center justify-center shrink-0 shadow-xs">
-                <GoogleMapsRealIcon className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs font-bold text-white leading-tight truncate">
-                  Google Maps
-                </div>
-                <div className="text-[11px] text-slate-400 leading-tight truncate">
-                  Busca por raio
-                </div>
-              </div>
-            </div>
+          {/* Frase de impacto editorial + ícones integrados sem caixas rígidas */}
+          <div className="space-y-4 pt-1">
+            <blockquote className="border-l-2 border-blue-500/80 pl-4 space-y-1">
+              <p className="text-[13px] xl:text-sm font-medium text-slate-200/95 leading-relaxed italic">
+                &ldquo;Prospecção previsível não depende de sorte — depende de encontrar o cliente certo, na hora certa, com a mensagem certa.&rdquo;
+              </p>
+            </blockquote>
 
-            <div className="flex items-center gap-2.5 px-3.5 py-3 rounded-xl bg-white/[0.04] border border-white/[0.08] backdrop-blur-sm">
-              <div className="w-9 h-9 rounded-lg bg-[#25D366]/15 border border-[#25D366]/30 flex items-center justify-center shrink-0">
-                <WhatsAppRealIcon className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs font-bold text-white leading-tight truncate">
-                  WhatsApp
-                </div>
-                <div className="text-[11px] text-slate-400 leading-tight truncate">
-                  Chat em tempo real
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2.5 px-3.5 py-3 rounded-xl bg-white/[0.04] border border-white/[0.08] backdrop-blur-sm">
-              <div className="w-9 h-9 rounded-lg bg-white/[0.08] border border-white/10 flex items-center justify-center shrink-0">
-                <CrmBoardRealIcon className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs font-bold text-white leading-tight truncate">
-                  Funil CRM
-                </div>
-                <div className="text-[11px] text-slate-400 leading-tight truncate">
-                  Kanban &amp; Agenda
-                </div>
-              </div>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs font-medium text-slate-400">
+              <span className="inline-flex items-center gap-2 text-slate-300">
+                <span className="w-6 h-6 rounded-md bg-white flex items-center justify-center shadow-xs shrink-0">
+                  <GoogleMapsRealIcon className="w-3.5 h-3.5" />
+                </span>
+                Google Maps
+              </span>
+              <span className="inline-flex items-center gap-2 text-slate-300">
+                <span className="w-6 h-6 rounded-md bg-[#25D366]/15 border border-[#25D366]/30 flex items-center justify-center shrink-0">
+                  <WhatsAppRealIcon className="w-3.5 h-3.5" />
+                </span>
+                WhatsApp
+              </span>
+              <span className="inline-flex items-center gap-2 text-slate-300">
+                <span className="w-6 h-6 rounded-md bg-blue-500/15 border border-blue-400/30 flex items-center justify-center shrink-0">
+                  <Mail className="w-3.5 h-3.5 text-blue-300" />
+                </span>
+                E-mail
+              </span>
+              <span className="inline-flex items-center gap-2 text-slate-300">
+                <span className="w-6 h-6 rounded-md bg-white/[0.08] border border-white/10 flex items-center justify-center shrink-0">
+                  <CrmBoardRealIcon className="w-3.5 h-3.5" />
+                </span>
+                Funil CRM
+              </span>
             </div>
           </div>
         </div>
