@@ -737,13 +737,46 @@ function WhatsAppInner() {
     setDispatching(false);
   }
 
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, []);
+
+  const resetInfo = useMemo(() => {
+    const now = new Date(nowTick);
+    const nextUtcMidnight = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0)
+    );
+    const diffMs = Math.max(0, nextUtcMidnight.getTime() - now.getTime());
+    const totalMin = Math.ceil(diffMs / 60000);
+    const hours = Math.floor(totalMin / 60);
+    const mins = totalMin % 60;
+    const isSameLocalDay =
+      nextUtcMidnight.getFullYear() === now.getFullYear() &&
+      nextUtcMidnight.getMonth() === now.getMonth() &&
+      nextUtcMidnight.getDate() === now.getDate();
+    const timeStr = nextUtcMidnight.toLocaleTimeString("pt-BR", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const dayLabel = isSameLocalDay ? "hoje" : "amanhã";
+    const countdown =
+      hours > 0 ? `${hours}h ${String(mins).padStart(2, "0")}min` : `${Math.max(1, mins)} min`;
+    return {
+      whenLabel: `${dayLabel} às ${timeStr}`,
+      timeStr,
+      countdown,
+    };
+  }, [nowTick]);
+
   const DAILY_LIMIT = 15;
   const sentTodayCount = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Date(nowTick).toISOString().slice(0, 10);
     return Object.values(sentHistory).filter((rec) =>
       String(rec.sent_at || "").startsWith(today)
     ).length;
-  }, [sentHistory]);
+  }, [sentHistory, nowTick]);
   const remainingToday = Math.max(0, DAILY_LIMIT - sentTodayCount);
 
   const activeLead = useMemo(() => {
@@ -1780,11 +1813,21 @@ function WhatsAppInner() {
                       }`}
                     />
                   </div>
+                  <div className="flex items-center justify-between text-[10px] text-slate-500 pt-0.5">
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="w-3 h-3 text-slate-400" />
+                      Reinicia automaticamente <strong className="text-slate-700">{resetInfo.whenLabel}</strong>
+                    </span>
+                    <span className="font-mono font-semibold text-slate-600">
+                      em {resetInfo.countdown}
+                    </span>
+                  </div>
                 </div>
 
                 {remainingToday === 0 ? (
                   <div className="px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-[11px] text-red-700 font-medium leading-relaxed">
-                    Limite diário de segurança atingido (<strong>15/15 novos contatos hoje</strong>). Novos disparos serão liberados automaticamente amanhã; você pode continuar respondendo clientes normalmente em <strong>Conversas</strong>.
+                    Limite diário de segurança atingido (<strong>15/15 novos contatos hoje</strong>). Novos disparos serão liberados automaticamente{" "}
+                    <strong>{resetInfo.whenLabel}</strong> (em <strong>{resetInfo.countdown}</strong>); você pode continuar respondendo clientes normalmente em <strong>Conversas</strong>.
                   </div>
                 ) : (
                   <p className="text-[11px] text-slate-600 leading-relaxed">

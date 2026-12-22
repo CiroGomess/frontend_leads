@@ -4,7 +4,6 @@ import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  Bot,
   CheckCircle2,
   Cloud,
   Code2,
@@ -640,7 +639,7 @@ function EmailContent() {
               href="/agente-ia"
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold"
             >
-              <Bot className="w-3.5 h-3.5 text-purple-600" />
+              <Sparkles className="w-3.5 h-3.5 text-purple-600" />
               Perfil IA
             </Link>
 

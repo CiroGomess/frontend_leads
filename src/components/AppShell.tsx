@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
-  Bot,
   CalendarClock,
   ChevronRight,
   Home,
@@ -23,6 +22,7 @@ import {
   Plus,
   Search,
   Settings,
+  Sparkles,
   Sun,
   Users,
   Volume2,
@@ -205,7 +205,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/conversas", label: "Conversas", icon: MessagesSquare, badge: unreadCount },
     { href: "/crm", label: "Funil CRM", icon: Kanban },
     { href: "/agenda", label: "Agenda", icon: CalendarClock, badge: taskAlertCount },
-    { href: "/agente-ia", label: "Agente IA", icon: Bot },
+    { href: "/agente-ia", label: "Agente IA", icon: Sparkles },
   ];
 
   const isAdmin = user.role === "admin";
