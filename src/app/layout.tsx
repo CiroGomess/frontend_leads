@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Maps Leads — Prospecção de Empresas B2B",
+  title: "Prospex AI — Inteligência Comercial & Prospecção B2B",
   description:
-    "Plataforma profissional para buscar empresas (leads B2B) no Google Maps, analisar oportunidades e exportar planilhas.",
+    "Plataforma inteligente de prospecção B2B, disparos em WhatsApp e E-mail com IA, atendimento em tempo real e Funil CRM.",
 };
 
 export default function RootLayout({
