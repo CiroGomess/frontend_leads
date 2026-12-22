@@ -424,87 +424,92 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              {taskAlertCount > 0 && (
-                <Link
-                  href="/agenda"
-                  title="Você tem tarefas/lembretes para hoje ou atrasados"
-                  className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-amber-400/40 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-xs font-semibold transition"
-                >
-                  <CalendarClock className="w-4 h-4 text-amber-300 shrink-0" />
-                  <span className="hidden sm:inline">Agenda:</span>
-                  <span>{taskAlertCount}</span>
-                </Link>
-              )}
-
-              <button
-                type="button"
-                onClick={toggleMessageSound}
-                title={
-                  msgSoundMuted
-                    ? "Som de novas mensagens desativado — clique para ativar"
-                    : "Som de novas mensagens ativado — clique para silenciar"
-                }
-                aria-label={
-                  msgSoundMuted
-                    ? "Ativar som de novas mensagens"
-                    : "Desativar som de novas mensagens"
-                }
-                className={`inline-flex items-center justify-center gap-1.5 h-10 px-2.5 sm:px-3 rounded-xl border text-xs font-semibold transition ${
-                  msgSoundMuted
-                    ? "border-red-400/30 bg-red-500/15 hover:bg-red-500/25 text-red-200"
-                    : "border-white/10 bg-white/5 hover:bg-white/15 text-slate-200"
-                }`}
-              >
-                {msgSoundMuted ? (
-                  <VolumeX className="w-4 h-4 text-red-300 shrink-0" />
-                ) : (
-                  <Volume2 className="w-4 h-4 text-emerald-300 shrink-0" />
-                )}
-                <span className="hidden xl:inline">
-                  {msgSoundMuted ? "Som off" : "Som msgs"}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={toggleTheme}
-                title={darkMode ? "Mudar para tema claro" : "Mudar para tema escuro"}
-                aria-label={darkMode ? "Mudar para tema claro" : "Mudar para tema escuro"}
-                className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-white/10 bg-white/5 hover:bg-white/15 text-slate-200 transition"
-              >
-                {darkMode ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4" />}
-              </button>
-
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               {pathname !== "/buscar" && (
                 <Link
                   href="/buscar"
-                  className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold shadow-md shadow-blue-600/25 ring-1 ring-white/10 transition"
+                  className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition"
                 >
-                  <Plus className="w-4 h-4" />
+                  <Plus className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Nova busca</span>
                 </Link>
               )}
 
-              {/* Menu do Perfil no canto superior direito */}
+              {/* Ícones utilitários limpos (sem caixas coloridas) */}
+              <div className="flex items-center gap-0.5 pl-1">
+                {taskAlertCount > 0 && (
+                  <Link
+                    href="/agenda"
+                    title={`Agenda: ${taskAlertCount} lembrete(s) pendente(s)`}
+                    aria-label={`Agenda: ${taskAlertCount} lembretes pendentes`}
+                    className="relative inline-flex items-center justify-center w-9 h-9 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition"
+                  >
+                    <CalendarClock className="w-[18px] h-[18px]" />
+                    <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-[10px] font-bold text-slate-950 flex items-center justify-center leading-none ring-2 ring-[#131f38]">
+                      {taskAlertCount > 9 ? "9+" : taskAlertCount}
+                    </span>
+                  </Link>
+                )}
+
+                <button
+                  type="button"
+                  onClick={toggleMessageSound}
+                  title={
+                    msgSoundMuted
+                      ? "Som de novas mensagens silenciado — clique para ativar"
+                      : "Som de novas mensagens ativado — clique para silenciar"
+                  }
+                  aria-label={
+                    msgSoundMuted
+                      ? "Ativar som de novas mensagens"
+                      : "Silenciar som de novas mensagens"
+                  }
+                  className={`inline-flex items-center justify-center w-9 h-9 rounded-lg transition ${
+                    msgSoundMuted
+                      ? "text-slate-500 hover:text-slate-200 hover:bg-white/10"
+                      : "text-slate-300 hover:text-white hover:bg-white/10"
+                  }`}
+                >
+                  {msgSoundMuted ? (
+                    <VolumeX className="w-[18px] h-[18px]" />
+                  ) : (
+                    <Volume2 className="w-[18px] h-[18px]" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  title={darkMode ? "Alternar para tema claro" : "Alternar para tema escuro"}
+                  aria-label={darkMode ? "Alternar para tema claro" : "Alternar para tema escuro"}
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition"
+                >
+                  {darkMode ? (
+                    <Sun className="w-[18px] h-[18px] text-amber-300" />
+                  ) : (
+                    <Moon className="w-[18px] h-[18px]" />
+                  )}
+                </button>
+              </div>
+
+              <span className="hidden sm:block w-px h-5 bg-white/10 mx-0.5" aria-hidden="true" />
+
+              {/* Menu do Perfil minimalista no canto superior direito */}
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => setProfileMenuOpen((v) => !v)}
                   title={displayName}
-                  className="inline-flex items-center gap-2 h-10 pl-1.5 pr-2.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/15 text-left transition"
+                  className="inline-flex items-center gap-2 h-9 pl-1 pr-2 rounded-lg hover:bg-white/10 text-left transition"
                 >
-                  <div className="w-7 h-7 rounded-lg bg-blue-500/25 border border-blue-400/35 text-blue-200 font-display font-extrabold text-[11px] flex items-center justify-center shrink-0">
+                  <div className="w-7 h-7 rounded-full bg-blue-500/25 ring-1 ring-white/15 text-blue-200 font-display font-bold text-[11px] flex items-center justify-center shrink-0">
                     {initials}
                   </div>
-                  <div className="hidden md:block leading-tight max-w-[120px]">
-                    <div className="text-xs font-bold text-white truncate">{displayName}</div>
-                    <div className="text-[10px] text-slate-400 truncate">
-                      {isAdmin ? "Administrador" : user.plan || "Starter"}
-                    </div>
-                  </div>
+                  <span className="hidden md:inline text-xs font-semibold text-slate-100 max-w-[120px] truncate">
+                    {displayName}
+                  </span>
                   <ChevronDown
-                    className={`w-3.5 h-3.5 text-slate-300 transition-transform shrink-0 ${
+                    className={`w-3.5 h-3.5 text-slate-400 transition-transform shrink-0 ${
                       profileMenuOpen ? "rotate-180" : ""
                     }`}
                   />
