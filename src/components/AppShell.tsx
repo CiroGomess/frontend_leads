@@ -30,7 +30,7 @@ import {
   X,
 } from "lucide-react";
 import { APP_NAME, apiFetch } from "@/lib/api";
-import prospexLogo from "@/assets/prospex-logo.png";
+import { ProspexEntranceOverlay, ProspexLogoSvg } from "@/components/ProspexLogoSvg";
 import {
   isMessageSoundMuted,
   playMessageNotificationSound,
@@ -182,12 +182,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (loading || !user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#f4f6fb]">
-        <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
-          <span className="w-4 h-4 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
-          Carregando painel…
-        </div>
-      </div>
+      <ProspexEntranceOverlay appName={APP_NAME} subtitle="Carregando seu painel…" />
     );
   }
 
@@ -235,12 +230,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           title={APP_NAME}
           className="flex items-center gap-3 outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60 rounded-xl min-w-0"
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={prospexLogo.src}
-            alt={APP_NAME}
-            className="w-9 h-9 rounded-xl shadow-lg shadow-blue-600/30 ring-1 ring-white/15 shrink-0 object-contain"
-          />
+          <ProspexLogoSvg className="w-9 h-9 rounded-xl shadow-lg shadow-blue-600/30 shrink-0" />
           {!collapsed && (
             <div className="min-w-0">
               <div className="font-display font-extrabold text-[15px] text-white leading-tight tracking-tight truncate">

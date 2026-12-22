@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { API_BASE, APP_NAME, setAuthToken } from "@/lib/api";
 import { LoginHeroSvg } from "@/components/LoginHeroSvg";
-import prospexLogo from "@/assets/prospex-logo.png";
+import { ProspexEntranceOverlay, ProspexLogoSvg } from "@/components/ProspexLogoSvg";
 
 const ROTATING_CHANNELS = [
   {
@@ -106,6 +106,7 @@ export default function LoginPage() {
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [entering, setEntering] = useState(false);
   const [wordIdx, setWordIdx] = useState(0);
   const [wordVisible, setWordVisible] = useState(true);
 
@@ -141,6 +142,7 @@ export default function LoginPage() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.message || "Usuário ou senha inválidos.");
+        setLoading(false);
         return;
       }
       if (data.access_token) {
@@ -149,17 +151,23 @@ export default function LoginPage() {
       try {
         if (remember) localStorage.setItem("ml-last-user", username.trim());
         else localStorage.removeItem("ml-last-user");
+        sessionStorage.setItem("ml-just-logged-in", "1");
       } catch {}
-      window.location.href = "/";
+      setEntering(true);
+      setTimeout(() => {
+        window.location.href = "/";
+      }, 1300);
     } catch {
       setError("Não foi possível conectar ao servidor. Verifique se o backend está online.");
-    } finally {
       setLoading(false);
     }
   }
 
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[1.15fr_1fr] bg-[#eef2f8]">
+      {entering && (
+        <ProspexEntranceOverlay appName={APP_NAME} subtitle="Autenticado · Entrando no seu painel…" />
+      )}
       {/* PAINEL ESQUERDO: ARTE 3D EXCLUSIVA + ÍCONES OFICIAIS */}
       <aside className="hidden lg:flex relative overflow-hidden flex-col justify-between bg-[#070d1a] text-slate-50 px-12 xl:px-16 py-10">
         <div
@@ -173,12 +181,7 @@ export default function LoginPage() {
         {/* Marca */}
         <div className="relative z-10 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={prospexLogo.src}
-              alt={APP_NAME}
-              className="w-10 h-10 rounded-xl shadow-lg shadow-blue-600/35 ring-1 ring-white/20 object-contain shrink-0"
-            />
+            <ProspexLogoSvg className="w-10 h-10 rounded-xl shadow-lg shadow-blue-600/35 shrink-0" />
             <div>
               <div className="font-display font-extrabold text-lg tracking-tight leading-tight text-white">
                 {APP_NAME}
@@ -272,12 +275,7 @@ export default function LoginPage() {
         <div className="w-full max-w-[430px] space-y-5">
           {/* Logo mobile */}
           <div className="flex lg:hidden items-center justify-center gap-2.5">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={prospexLogo.src}
-              alt={APP_NAME}
-              className="w-10 h-10 rounded-xl shadow-md shadow-blue-600/25 object-contain shrink-0"
-            />
+            <ProspexLogoSvg className="w-10 h-10 rounded-xl shadow-md shadow-blue-600/25 shrink-0" />
             <div>
               <div className="font-display font-extrabold text-lg text-slate-900 leading-tight">
                 {APP_NAME}
