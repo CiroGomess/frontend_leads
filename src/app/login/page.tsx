@@ -8,12 +8,12 @@ import {
   EyeOff,
   Loader2,
   Lock,
-  MapPin,
   ShieldCheck,
   User,
 } from "lucide-react";
 import { API_BASE, APP_NAME, setAuthToken } from "@/lib/api";
-import loginHeroImg from "@/assets/login-hero.png";
+import { LoginHeroSvg } from "@/components/LoginHeroSvg";
+import prospexLogo from "@/assets/prospex-logo.png";
 
 function GoogleMapsRealIcon({ className = "w-5 h-5" }: { className?: string }) {
   return (
@@ -128,15 +128,18 @@ export default function LoginPage() {
         {/* Marca */}
         <div className="relative z-10 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-600/35 ring-1 ring-white/20">
-              <MapPin className="w-5 h-5 text-white" />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={prospexLogo.src}
+              alt={APP_NAME}
+              className="w-10 h-10 rounded-xl shadow-lg shadow-blue-600/35 ring-1 ring-white/20 object-contain shrink-0"
+            />
             <div>
               <div className="font-display font-extrabold text-lg tracking-tight leading-tight text-white">
                 {APP_NAME}
               </div>
               <div className="text-[11px] font-medium text-slate-400">
-                Plataforma Comercial B2B
+                Motor de Prospecção B2B
               </div>
             </div>
           </div>
@@ -159,14 +162,9 @@ export default function LoginPage() {
             </p>
           </div>
 
-          {/* Ilustração 3D em PNG transparente flutuando direto no fundo */}
+          {/* Mapa isométrico 3D em SVG vetorial com animações ao vivo */}
           <div className="relative flex items-center justify-center py-1">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={loginHeroImg.src}
-              alt="Mapeamento comercial e prospecção B2B"
-              className="w-full max-w-[460px] h-auto object-contain block drop-shadow-[0_20px_45px_rgba(37,99,235,0.28)] select-none"
-            />
+            <LoginHeroSvg className="w-full max-w-[490px] h-auto drop-shadow-[0_20px_45px_rgba(37,99,235,0.28)]" />
           </div>
 
           {/* 3 módulos com ícones oficiais reais */}
@@ -230,14 +228,17 @@ export default function LoginPage() {
         <div className="w-full max-w-[430px] space-y-5">
           {/* Logo mobile */}
           <div className="flex lg:hidden items-center justify-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center shadow-md shadow-blue-600/25">
-              <MapPin className="w-5 h-5 text-white" />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={prospexLogo.src}
+              alt={APP_NAME}
+              className="w-10 h-10 rounded-xl shadow-md shadow-blue-600/25 object-contain shrink-0"
+            />
             <div>
               <div className="font-display font-extrabold text-lg text-slate-900 leading-tight">
                 {APP_NAME}
               </div>
-              <div className="text-[11px] text-slate-500">Plataforma Comercial B2B</div>
+              <div className="text-[11px] text-slate-500">Motor de Prospecção B2B</div>
             </div>
           </div>
 

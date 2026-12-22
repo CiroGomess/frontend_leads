@@ -13,7 +13,6 @@ import {
   LogOut,
   Mail,
   Map,
-  MapPin,
   Menu,
   MessagesSquare,
   Moon,
@@ -31,6 +30,7 @@ import {
   X,
 } from "lucide-react";
 import { APP_NAME, apiFetch } from "@/lib/api";
+import prospexLogo from "@/assets/prospex-logo.png";
 import {
   isMessageSoundMuted,
   playMessageNotificationSound,
@@ -235,15 +235,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           title={APP_NAME}
           className="flex items-center gap-3 outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60 rounded-xl min-w-0"
         >
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-blue-600/30 ring-1 ring-white/15 shrink-0">
-            <MapPin className="w-4 h-4" />
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={prospexLogo.src}
+            alt={APP_NAME}
+            className="w-9 h-9 rounded-xl shadow-lg shadow-blue-600/30 ring-1 ring-white/15 shrink-0 object-contain"
+          />
           {!collapsed && (
             <div className="min-w-0">
               <div className="font-display font-extrabold text-[15px] text-white leading-tight tracking-tight truncate">
                 {APP_NAME}
               </div>
-              <div className="text-[11px] text-slate-400 truncate">Prospecção B2B</div>
+              <div className="text-[11px] text-slate-400 truncate">Motor de Prospecção</div>
             </div>
           )}
         </Link>
