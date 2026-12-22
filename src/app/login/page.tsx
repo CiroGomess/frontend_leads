@@ -143,11 +143,6 @@ export default function LoginPage() {
               </div>
             </div>
           </div>
-
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[11px] font-semibold text-slate-300">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            Sistema online
-          </span>
         </div>
 
         {/* Conteúdo central: Headline limpa + Arte 3D + Ícones reais */}
