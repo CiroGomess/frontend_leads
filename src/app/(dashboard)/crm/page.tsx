@@ -7,12 +7,11 @@ import {
   Ban,
   CalendarClock,
   CheckCircle2,
-  Circle,
   Clock,
   DollarSign,
   Edit3,
-  GripVertical,
   Kanban,
+  List,
   MessageCircle,
   Phone,
   Plus,
@@ -23,11 +22,11 @@ import {
   TrendingUp,
   Users,
   X,
+  XCircle,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { getTagDef } from "@/lib/tags";
 import { ConfirmModal } from "@/components/ConfirmModal";
-import { AgendaCalendar } from "@/components/AgendaCalendar";
 
 export type CrmStage =
   | "novo"
@@ -75,15 +74,27 @@ interface BlacklistItem {
   blocked_at: string;
 }
 
-const STAGES: { key: CrmStage; label: string; dot: string; hdrCls: string }[] = [
-  { key: "abordado", label: "Abordado", dot: "bg-blue-500", hdrCls: "bg-blue-50 text-blue-700" },
-  { key: "respondeu", label: "Respondeu", dot: "bg-emerald-500", hdrCls: "bg-emerald-50 text-emerald-700" },
-  { key: "reuniao", label: "Reunião", dot: "bg-violet-500", hdrCls: "bg-violet-50 text-violet-700" },
-  { key: "proposta", label: "Proposta", dot: "bg-amber-500", hdrCls: "bg-amber-50 text-amber-800" },
-  { key: "fechado", label: "Fechado", dot: "bg-emerald-600", hdrCls: "bg-emerald-100 text-emerald-800" },
-  { key: "novo", label: "Novo Lead", dot: "bg-slate-400", hdrCls: "bg-slate-100 text-slate-700" },
-  { key: "perdido", label: "Perdido", dot: "bg-red-500", hdrCls: "bg-red-50 text-red-700" },
+const STAGES: { key: CrmStage; label: string; dot: string; accentBar: string; hdrCls: string }[] = [
+  { key: "abordado", label: "Abordado", dot: "bg-blue-500", accentBar: "bg-blue-500", hdrCls: "bg-blue-50 text-blue-700" },
+  { key: "respondeu", label: "Respondeu", dot: "bg-emerald-500", accentBar: "bg-emerald-500", hdrCls: "bg-emerald-50 text-emerald-700" },
+  { key: "reuniao", label: "Reunião", dot: "bg-violet-500", accentBar: "bg-violet-500", hdrCls: "bg-violet-50 text-violet-700" },
+  { key: "proposta", label: "Proposta", dot: "bg-amber-500", accentBar: "bg-amber-500", hdrCls: "bg-amber-50 text-amber-800" },
+  { key: "fechado", label: "Fechado", dot: "bg-emerald-600", accentBar: "bg-emerald-600", hdrCls: "bg-emerald-100 text-emerald-800" },
+  { key: "novo", label: "Novo Lead", dot: "bg-slate-400", accentBar: "bg-slate-400", hdrCls: "bg-slate-100 text-slate-700" },
+  { key: "perdido", label: "Perdido", dot: "bg-red-500", accentBar: "bg-red-500", hdrCls: "bg-red-50 text-red-700" },
 ];
+
+const ACTIVE_PIPELINE_STAGES = STAGES.filter((s) =>
+  ["abordado", "respondeu", "reuniao", "proposta", "fechado"].includes(s.key)
+);
+
+function fmtRelativeHours(hours: number): string {
+  const h = Math.max(0, Math.round(hours || 0));
+  if (h < 1) return "agora";
+  if (h < 24) return `há ${h}h`;
+  const d = Math.floor(h / 24);
+  return `há ${d}d`;
+}
 
 function fmtBRL(v: number): string {
   return (Number(v) || 0).toLocaleString("pt-BR", {
@@ -116,7 +127,7 @@ function defaultTomorrow14(): string {
 function CrmInner() {
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab");
-  const [activeView, setActiveView] = useState<"kanban" | "bloqueados">(
+  const [activeView, setActiveView] = useState<"kanban" | "lista" | "perdidos" | "bloqueados">(
     initialTab === "bloqueados" ? "bloqueados" : "kanban"
   );
 
@@ -467,7 +478,31 @@ function CrmInner() {
             }`}
           >
             <Kanban className="w-3.5 h-3.5" />
-            Funil Kanban ({deals.length})
+            Funil ({deals.filter((d) => d.stage !== "perdido").length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveView("lista")}
+            className={`inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg text-xs font-semibold transition ${
+              activeView === "lista"
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            <List className="w-3.5 h-3.5" />
+            Lista ({deals.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveView("perdidos")}
+            className={`inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg text-xs font-semibold transition ${
+              activeView === "perdidos"
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            <XCircle className="w-3.5 h-3.5" />
+            Perdidos ({deals.filter((d) => d.stage === "perdido").length})
           </button>
           <button
             type="button"
@@ -552,197 +587,352 @@ function CrmInner() {
               </Link>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
-              {STAGES.map((st) => {
-                const items = filtered.filter((d) => d.stage === st.key);
-                const colValue = items.reduce((a, b) => a + (Number(b.deal_value) || 0), 0);
-                const isOver = dragOverStage === st.key;
-                return (
-                  <div
-                    key={st.key}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      if (dragOverStage !== st.key) setDragOverStage(st.key);
-                    }}
-                    onDragLeave={() => {
-                      if (dragOverStage === st.key) setDragOverStage(null);
-                    }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      handleDropOnStage(st.key);
-                    }}
-                    className={`rounded-2xl border p-3 space-y-2.5 min-h-[220px] min-w-0 transition ${
-                      isOver
-                        ? "bg-blue-50/70 border-blue-400 ring-2 ring-blue-400/30"
-                        : "bg-slate-100/75 border-slate-200/80"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 px-1">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className={`w-2 h-2 rounded-full shrink-0 ${st.dot}`} />
-                        <span className="font-display text-xs font-bold text-slate-800 truncate">
-                          {st.label}
-                        </span>
-                        <span className="px-1.5 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-bold text-slate-600 shrink-0">
-                          {items.length}
-                        </span>
-                      </div>
-                      {colValue > 0 && (
-                        <span className="font-mono text-[11px] font-semibold text-slate-500 shrink-0">
-                          {fmtBRL(colValue)}
-                        </span>
-                      )}
-                    </div>
+            <div className="space-y-4">
+              {/* Barra de drop rápido para Perdido enquanto arrasta um card */}
+              {draggingPhone && (
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (dragOverStage !== "perdido") setDragOverStage("perdido");
+                  }}
+                  onDragLeave={() => {
+                    if (dragOverStage === "perdido") setDragOverStage(null);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    handleDropOnStage("perdido");
+                  }}
+                  className={`rounded-xl border-2 border-dashed px-4 py-2.5 text-center text-xs font-semibold transition flex items-center justify-center gap-2 ${
+                    dragOverStage === "perdido"
+                      ? "bg-red-50 border-red-400 text-red-700"
+                      : "bg-slate-50 border-slate-300 text-slate-500"
+                  }`}
+                >
+                  <XCircle className="w-4 h-4" />
+                  Solte aqui para mover para Perdidos
+                </div>
+              )}
 
-                    <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-0.5">
-                      {items.map((deal) => (
-                        <div
-                          key={deal.phone_digits}
-                          draggable
-                          onDragStart={() => setDraggingPhone(deal.phone_digits)}
-                          onDragEnd={() => {
-                            setDraggingPhone(null);
-                            setDragOverStage(null);
-                          }}
-                          className={`rounded-xl bg-white border border-slate-200/90 p-3.5 shadow-xs space-y-2.5 cursor-grab active:cursor-grabbing hover:border-blue-300 transition ${
-                            draggingPhone === deal.phone_digits ? "opacity-50 scale-[0.98]" : ""
-                          }`}
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-start gap-1.5 min-w-0">
-                              <GripVertical className="w-3.5 h-3.5 text-slate-300 shrink-0 mt-0.5" />
+              {/* 5 ETAPAS ATIVAS EM 1 LINHA EQUILIBRADA (SEM SCROLL HORIZONTAL) */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5 items-start">
+                {ACTIVE_PIPELINE_STAGES.map((st) => {
+                  const items = filtered.filter((d) =>
+                    st.key === "abordado"
+                      ? d.stage === "abordado" || d.stage === "novo"
+                      : d.stage === st.key
+                  );
+                  const colValue = items.reduce((a, b) => a + (Number(b.deal_value) || 0), 0);
+                  const isOver = dragOverStage === st.key;
+                  return (
+                    <div
+                      key={st.key}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (dragOverStage !== st.key) setDragOverStage(st.key);
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverStage === st.key) setDragOverStage(null);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        handleDropOnStage(st.key);
+                      }}
+                      className={`rounded-2xl border overflow-hidden min-h-[260px] min-w-0 flex flex-col transition ${
+                        isOver
+                          ? "bg-blue-50/70 border-blue-400 ring-2 ring-blue-400/25"
+                          : "bg-slate-100/70 border-slate-200/80"
+                      }`}
+                    >
+                      {/* Faixa superior fina da etapa */}
+                      <div className={`h-1 w-full ${st.accentBar}`} />
+
+                      {/* Cabeçalho limpo da coluna */}
+                      <div className="px-3 py-2.5 flex items-center justify-between gap-2 border-b border-slate-200/60 bg-white/60">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className={`w-2 h-2 rounded-full shrink-0 ${st.dot}`} />
+                          <span className="font-display text-xs font-bold text-slate-800 truncate">
+                            {st.label}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded-full bg-slate-200/70 text-[10px] font-bold text-slate-700 shrink-0">
+                            {items.length}
+                          </span>
+                        </div>
+                        {colValue > 0 && (
+                          <span className="font-mono text-[10px] font-bold text-emerald-700 shrink-0">
+                            {fmtBRL(colValue)}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Cards minimalistas e escaneáveis */}
+                      <div className="p-2.5 space-y-2 max-h-[540px] overflow-y-auto flex-1">
+                        {items.map((deal) => (
+                          <div
+                            key={deal.phone_digits}
+                            draggable
+                            onClick={() => openEdit(deal)}
+                            onDragStart={() => setDraggingPhone(deal.phone_digits)}
+                            onDragEnd={() => {
+                              setDraggingPhone(null);
+                              setDragOverStage(null);
+                            }}
+                            className={`group rounded-xl bg-white border border-slate-200/90 p-3 shadow-2xs hover:shadow-sm hover:border-blue-300 cursor-pointer active:cursor-grabbing space-y-2 transition ${
+                              draggingPhone === deal.phone_digits ? "opacity-45 scale-[0.98]" : ""
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-1.5">
                               <div className="min-w-0">
-                                <div className="text-xs font-bold text-slate-900 truncate">
+                                <div className="text-xs font-bold text-slate-900 leading-snug line-clamp-2">
                                   {deal.company_name || deal.phone_display}
                                 </div>
-                                <div className="flex items-center gap-1 text-[11px] font-mono text-slate-500 mt-0.5">
-                                  <Phone className="w-3 h-3 text-emerald-600 shrink-0" />
-                                  <span className="truncate">{deal.phone_display}</span>
+                                <div className="text-[11px] font-mono text-slate-500 mt-0.5 truncate">
+                                  {deal.phone_display}
                                 </div>
                               </div>
-                            </div>
-                            <div className="flex items-center gap-1 shrink-0">
-                              {deal.blacklisted && (
-                                <span
-                                  title="Número na Lista de Bloqueio (Opt-out)"
-                                  className="px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[9px] font-bold"
-                                >
-                                  Opt-out
-                                </span>
-                              )}
-                              {deal.needs_followup && (
-                                <span
-                                  title={`Sem resposta há ${Math.round(deal.hours_since_contact)}h`}
-                                  className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold"
-                                >
-                                  +24h
-                                </span>
-                              )}
-                            </div>
-                          </div>
-
-                          {deal.tags && deal.tags.length > 0 && (
-                            <div className="flex flex-wrap gap-1">
-                              {deal.tags.map((tk) => {
-                                const def = getTagDef(tk);
-                                return (
+                              <div className="flex flex-col items-end gap-1 shrink-0">
+                                {deal.needs_followup && (
                                   <span
-                                    key={tk}
-                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-semibold ${def.pillCls}`}
+                                    title={`Sem resposta há ${Math.round(deal.hours_since_contact)}h`}
+                                    className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold"
                                   >
-                                    <span className={`w-1.5 h-1.5 rounded-full ${def.dotCls}`} />
-                                    {def.label}
+                                    +24h
                                   </span>
-                                );
-                              })}
+                                )}
+                                {deal.blacklisted && (
+                                  <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[9px] font-bold">
+                                    Opt-out
+                                  </span>
+                                )}
+                              </div>
                             </div>
-                          )}
 
-                          {deal.deal_value > 0 && (
-                            <div className="text-xs font-bold text-emerald-700 font-mono">
-                              {fmtBRL(deal.deal_value)}
-                            </div>
-                          )}
-
-                          {deal.notes && (
-                            <p className="text-[11px] text-slate-500 line-clamp-2 bg-slate-50 rounded-lg px-2 py-1.5">
-                              {deal.notes}
-                            </p>
-                          )}
-
-                          <div className="pt-1 flex items-center justify-between gap-1 border-t border-slate-100">
-                            <select
-                              value={deal.stage}
-                              onChange={(e) => moveStage(deal, e.target.value as CrmStage)}
-                              className="h-7 px-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700 outline-none flex-1 min-w-0"
-                            >
-                              {STAGES.map((opt) => (
-                                <option key={opt.key} value={opt.key}>
-                                  {opt.label}
-                                </option>
-                              ))}
-                            </select>
-
-                            <Link
-                              href={`/conversas?phone=${encodeURIComponent(deal.phone_digits)}`}
-                              title="Abrir conversa no WhatsApp"
-                              className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 shrink-0"
-                            >
-                              <MessageCircle className="w-3.5 h-3.5" />
-                            </Link>
-
-                            <button
-                              type="button"
-                              onClick={() => openNewTask(deal)}
-                              title="Agendar lembrete / tarefa"
-                              className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 shrink-0"
-                            >
-                              <CalendarClock className="w-3.5 h-3.5" />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => openEdit(deal)}
-                              title="Editar valor e notas"
-                              className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-600 shrink-0"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
-
-                            {!deal.blacklisted && (
-                              <button
-                                type="button"
-                                onClick={() => setBlockTarget(deal)}
-                                title="Bloquear número (Opt-out)"
-                                className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-400 shrink-0"
-                              >
-                                <Ban className="w-3.5 h-3.5" />
-                              </button>
+                            {deal.deal_value > 0 && (
+                              <div className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[11px] font-bold font-mono">
+                                {fmtBRL(deal.deal_value)}
+                              </div>
                             )}
 
-                            <button
-                              type="button"
-                              onClick={() => setDeleteTarget(deal)}
-                              title="Remover do funil"
-                              className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-400 shrink-0"
+                            {deal.tags && deal.tags.length > 0 && (
+                              <div className="flex flex-wrap gap-1">
+                                {deal.tags.map((tk) => {
+                                  const def = getTagDef(tk);
+                                  return (
+                                    <span
+                                      key={tk}
+                                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[9px] font-semibold ${def.pillCls}`}
+                                    >
+                                      <span className={`w-1.5 h-1.5 rounded-full ${def.dotCls}`} />
+                                      {def.label}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            )}
+
+                            {deal.notes && (
+                              <p className="text-[11px] text-slate-500 line-clamp-1">
+                                {deal.notes}
+                              </p>
+                            )}
+
+                            {/* Rodapé ultra-limpo: tempo + ações rápidas no hover */}
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              className="pt-1.5 border-t border-slate-100 flex items-center justify-between gap-1"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                              <span className="text-[10px] text-slate-400 font-medium">
+                                {fmtRelativeHours(deal.hours_since_contact)}
+                              </span>
+
+                              <div className="flex items-center gap-1">
+                                <Link
+                                  href={`/conversas?phone=${encodeURIComponent(deal.phone_digits)}`}
+                                  title="Abrir conversa no WhatsApp"
+                                  className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition"
+                                >
+                                  <MessageCircle className="w-3.5 h-3.5" />
+                                </Link>
+
+                                <button
+                                  type="button"
+                                  onClick={() => openNewTask(deal)}
+                                  title="Agendar lembrete"
+                                  className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-slate-100 hover:bg-amber-50 hover:text-amber-700 text-slate-500 sm:opacity-0 sm:group-hover:opacity-100 transition"
+                                >
+                                  <CalendarClock className="w-3.5 h-3.5" />
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => openEdit(deal)}
+                                  title="Editar negociação"
+                                  className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-500 sm:opacity-0 sm:group-hover:opacity-100 transition"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
                           </div>
-                        </div>
-                      ))}
-                      {items.length === 0 && (
-                        <div className="py-6 text-center text-[11px] text-slate-400">
-                          {isOver ? "Solte o card aqui" : "Nenhum lead nesta etapa"}
-                        </div>
-                      )}
+                        ))}
+
+                        {items.length === 0 && (
+                          <div className="py-10 text-center text-[11px] text-slate-400">
+                            {isOver ? "Solte o lead aqui" : "Vazio"}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           )}
         </>
+      )}
+
+      {/* ABA 2: VISÃO EM LISTA (TABELA LIMPA E RÁPIDA) */}
+      {(activeView === "lista" || activeView === "perdidos") && (
+        <section className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center h-9 px-3 gap-2 rounded-xl bg-slate-50 border border-slate-200 w-72 max-w-full">
+              <Search className="w-3.5 h-3.5 text-slate-400" />
+              <input
+                value={searchQ}
+                onChange={(e) => setSearchQ(e.target.value)}
+                placeholder="Buscar empresa, telefone ou nota…"
+                className="bg-transparent text-xs outline-none w-full"
+              />
+            </div>
+            <span className="text-xs text-slate-500">
+              {
+                filtered.filter((d) =>
+                  activeView === "perdidos" ? d.stage === "perdido" : true
+                ).length
+              }{" "}
+              lead(s)
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200/80">
+                <tr>
+                  <th className="px-4 py-2.5">Empresa</th>
+                  <th className="px-4 py-2.5">Etapa</th>
+                  <th className="px-4 py-2.5">Etiquetas</th>
+                  <th className="px-4 py-2.5 text-right">Valor</th>
+                  <th className="px-4 py-2.5 text-right">Contato</th>
+                  <th className="px-4 py-2.5 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filtered
+                  .filter((d) => (activeView === "perdidos" ? d.stage === "perdido" : true))
+                  .map((deal) => (
+                    <tr key={deal.phone_digits} className="hover:bg-slate-50/80 transition">
+                      <td className="px-4 py-3">
+                        <div className="font-bold text-slate-900">
+                          {deal.company_name || deal.phone_display}
+                        </div>
+                        <div className="text-[11px] font-mono text-slate-500 flex items-center gap-1.5 mt-0.5">
+                          <span>{deal.phone_display}</span>
+                          {deal.blacklisted && (
+                            <span className="px-1.5 py-0.2 rounded bg-red-100 text-red-700 text-[9px] font-bold">
+                              Opt-out
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <select
+                          value={deal.stage}
+                          onChange={(e) => moveStage(deal, e.target.value as CrmStage)}
+                          className="h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500"
+                        >
+                          {STAGES.filter((s) => s.key !== "novo").map((opt) => (
+                            <option key={opt.key} value={opt.key}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-1">
+                          {(deal.tags || []).length > 0 ? (
+                            (deal.tags || []).map((tk) => {
+                              const def = getTagDef(tk);
+                              return (
+                                <span
+                                  key={tk}
+                                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-semibold ${def.pillCls}`}
+                                >
+                                  <span className={`w-1.5 h-1.5 rounded-full ${def.dotCls}`} />
+                                  {def.label}
+                                </span>
+                              );
+                            })
+                          ) : (
+                            <span className="text-slate-300">—</span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono font-bold text-emerald-700">
+                        {deal.deal_value > 0 ? fmtBRL(deal.deal_value) : "—"}
+                      </td>
+                      <td className="px-4 py-3 text-right text-slate-500">
+                        {fmtRelativeHours(deal.hours_since_contact)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-end gap-1">
+                          <Link
+                            href={`/conversas?phone=${encodeURIComponent(deal.phone_digits)}`}
+                            title="Abrir conversa"
+                            className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => openNewTask(deal)}
+                            title="Agendar lembrete"
+                            className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-100 hover:bg-amber-50 hover:text-amber-700 text-slate-500"
+                          >
+                            <CalendarClock className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEdit(deal)}
+                            title="Editar"
+                            className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-500"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          {!deal.blacklisted && (
+                            <button
+                              type="button"
+                              onClick={() => setBlockTarget(deal)}
+                              title="Bloquear número"
+                              className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-400"
+                            >
+                              <Ban className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(deal)}
+                            title="Excluir do funil"
+                            className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-400"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
 
       {/* ABA 2: LISTA DE BLOQUEIO (OPT-OUT / BLACKLIST) */}

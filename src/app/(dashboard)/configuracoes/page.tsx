@@ -56,6 +56,15 @@ interface ModelPriceInfo {
   is_free: boolean;
 }
 
+interface AiDayUsage {
+  date: string;
+  requests: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  cost_usd: number;
+}
+
 interface AiDashboardData {
   configured: boolean;
   active_model: string;
@@ -68,9 +77,12 @@ interface AiDashboardData {
       total_tokens: number;
       cost_usd: number;
     };
+    by_day?: AiDayUsage[];
     by_user: AiUserUsage[];
   };
   model_prices?: Record<string, ModelPriceInfo>;
+  usd_brl_rate?: number;
+  usd_brl_source?: string;
 }
 
 interface ModelOption {
@@ -215,6 +227,24 @@ function fmtUsd(v: number | null | undefined): string {
   return `$${Number(v).toFixed(4)}`;
 }
 
+function fmtBrl(usd: number | null | undefined, rate: number): string {
+  if (usd === null || usd === undefined || Number.isNaN(Number(usd))) return "—";
+  const val = Number(usd) * (rate || 5.8);
+  const digits = val > 0 && val < 0.1 ? 4 : 2;
+  return val.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+}
+
+function fmtDayLabel(iso: string): string {
+  const parts = (iso || "").split("-");
+  if (parts.length !== 3) return iso;
+  return `${parts[2]}/${parts[1]}`;
+}
+
 function fmtPerM(v: number): string {
   if (v <= 0) return "$0";
   if (v < 0.01) return `$${v.toFixed(4)}`;
@@ -250,6 +280,8 @@ export default function ConfiguracoesPage() {
   const [savingModel, setSavingModel] = useState(false);
   const [modelSavedMsg, setModelSavedMsg] = useState("");
   const [modelFilter, setModelFilter] = useState<"all" | "free" | "paid">("all");
+  const [chartMetric, setChartMetric] = useState<"cost" | "tokens">("cost");
+  const [hoveredDay, setHoveredDay] = useState<string | null>(null);
 
   // Controle Admin de E-mail (Resend + Limite diário)
   const [emailConfigured, setEmailConfigured] = useState(false);
@@ -395,25 +427,47 @@ export default function ConfiguracoesPage() {
   const credits = aiDash?.credits;
   const totals = aiDash?.usage?.totals;
   const byUser = aiDash?.usage?.by_user || [];
+  const byDay = aiDash?.usage?.by_day || [];
+  const usdBrlRate = Number(aiDash?.usd_brl_rate || 5.8);
   const visibleModels = MODEL_CATALOG.filter((m) =>
     modelFilter === "all" ? true : m.tier === modelFilter
   );
 
-  const displayBalance =
+  const balanceUsdNum =
     credits?.remaining_credits !== null && credits?.remaining_credits !== undefined
-      ? fmtUsd(credits.remaining_credits)
+      ? Number(credits.remaining_credits)
       : credits?.key_limit_remaining !== null && credits?.key_limit_remaining !== undefined
-      ? fmtUsd(credits.key_limit_remaining)
+      ? Number(credits.key_limit_remaining)
+      : null;
+
+  const spentUsdNum =
+    credits?.total_usage !== null && credits?.total_usage !== undefined
+      ? Number(credits.total_usage)
+      : credits?.key_usage !== null && credits?.key_usage !== undefined
+      ? Number(credits.key_usage)
+      : Number(totals?.cost_usd || 0);
+
+  const displayBalance =
+    balanceUsdNum !== null
+      ? fmtUsd(balanceUsdNum)
       : credits?.is_free_tier
       ? "Conta Free"
       : "—";
 
-  const displaySpent =
-    credits?.total_usage !== null && credits?.total_usage !== undefined
-      ? fmtUsd(credits.total_usage)
-      : credits?.key_usage !== null && credits?.key_usage !== undefined
-      ? fmtUsd(credits.key_usage)
-      : fmtUsd(totals?.cost_usd || 0);
+  const displaySpent = fmtUsd(spentUsdNum);
+
+  const activeDayItem =
+    byDay.find((d) => d.date === hoveredDay) ||
+    [...byDay].reverse().find((d) => d.total_tokens > 0 || d.cost_usd > 0) ||
+    byDay[byDay.length - 1] ||
+    null;
+
+  const period14Tokens = byDay.reduce((acc, d) => acc + d.total_tokens, 0);
+  const period14CostUsd = byDay.reduce((acc, d) => acc + d.cost_usd, 0);
+  const maxBarVal = Math.max(
+    chartMetric === "cost" ? 0.0001 : 1,
+    ...byDay.map((d) => (chartMetric === "cost" ? d.cost_usd : d.total_tokens))
+  );
 
   return (
     <div className="space-y-6">
@@ -515,9 +569,12 @@ export default function ConfiguracoesPage() {
                 <div className="mt-1 font-display text-xl font-bold text-emerald-600 font-mono">
                   {displayBalance}
                 </div>
+                <div className="text-[11px] font-semibold text-emerald-700/90 font-mono">
+                  {balanceUsdNum !== null ? `≈ ${fmtBrl(balanceUsdNum, usdBrlRate)}` : ""}
+                </div>
                 <div className="text-[11px] text-slate-400 mt-0.5 truncate">
                   {credits?.total_credits != null
-                    ? `Total carregado: ${fmtUsd(credits.total_credits)}`
+                    ? `Total carregado: ${fmtUsd(credits.total_credits)} (${fmtBrl(credits.total_credits, usdBrlRate)})`
                     : credits?.key_limit != null
                     ? `Limite da chave: ${fmtUsd(credits.key_limit)}`
                     : credits?.key_label || "Saldo em tempo real"}
@@ -528,14 +585,17 @@ export default function ConfiguracoesPage() {
 
             <div className="rounded-xl bg-slate-50/80 border border-slate-200/80 p-4 flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="text-[11px] font-semibold text-slate-500">Gasto na Conta (USD)</div>
+                <div className="text-[11px] font-semibold text-slate-500">Gasto na Conta (USD / BRL)</div>
                 <div className="mt-1 font-display text-xl font-bold text-slate-900 font-mono">
                   {displaySpent}
                 </div>
+                <div className="text-[11px] font-semibold text-blue-700 font-mono">
+                  ≈ {fmtBrl(spentUsdNum, usdBrlRate)}
+                </div>
                 <div className="text-[11px] text-slate-400 mt-0.5 truncate">
                   {credits?.key_usage_monthly != null
-                    ? `Mês: ${fmtUsd(credits.key_usage_monthly)}`
-                    : `Rastreado no sistema: ${fmtUsd(totals?.cost_usd || 0)}`}
+                    ? `Mês: ${fmtUsd(credits.key_usage_monthly)} (${fmtBrl(credits.key_usage_monthly, usdBrlRate)})`
+                    : `Cotação: 1 USD = R$ ${usdBrlRate.toFixed(2).replace(".", ",")}`}
                 </div>
               </div>
               <Coins className="w-4 h-4 text-amber-500 shrink-0" />
@@ -565,6 +625,136 @@ export default function ConfiguracoesPage() {
                 </div>
               </div>
               <Activity className="w-4 h-4 text-blue-600 shrink-0" />
+            </div>
+          </div>
+
+          {/* GRÁFICO DE BARRAS DIÁRIO: GASTOS (USD + BRL) & TOKENS (ÚLTIMOS 14 DIAS) */}
+          <div className="rounded-2xl bg-slate-50/70 border border-slate-200/80 p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-xs font-bold text-slate-900">
+                    Consumo Diário de IA (Últimos 14 dias)
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-mono font-semibold text-slate-600">
+                    1 USD = R$ {usdBrlRate.toFixed(2).replace(".", ",")}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Período (14d):{" "}
+                  <strong className="text-slate-800">{fmtNum(period14Tokens)} tokens</strong> ·{" "}
+                  <strong className="text-emerald-700">{fmtUsd(period14CostUsd)}</strong>{" "}
+                  (<strong className="text-blue-700">{fmtBrl(period14CostUsd, usdBrlRate)}</strong>)
+                </p>
+              </div>
+
+              <div className="inline-flex p-1 rounded-xl bg-slate-200/70 gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => setChartMetric("cost")}
+                  className={`h-7 px-3 rounded-lg text-[11px] font-semibold transition ${
+                    chartMetric === "cost"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Gasto (R$ / USD)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChartMetric("tokens")}
+                  className={`h-7 px-3 rounded-lg text-[11px] font-semibold transition ${
+                    chartMetric === "tokens"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Tokens
+                </button>
+              </div>
+            </div>
+
+            {/* Detalhe do dia em foco (hover ou clique na barra) */}
+            {activeDayItem && (
+              <div className="rounded-xl bg-white border border-slate-200/80 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-mono text-[11px] font-bold">
+                    {fmtDayLabel(activeDayItem.date)}
+                  </span>
+                  <span className="text-slate-500 text-[11px]">
+                    {fmtNum(activeDayItem.requests)} chamada(s)
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono">
+                  <span className="text-slate-600">
+                    Tokens:{" "}
+                    <strong className="text-violet-700">{fmtNum(activeDayItem.total_tokens)}</strong>{" "}
+                    <span className="text-slate-400">
+                      (In {fmtNum(activeDayItem.prompt_tokens)} / Out {fmtNum(activeDayItem.completion_tokens)})
+                    </span>
+                  </span>
+                  <span className="text-slate-600">
+                    USD: <strong className="text-emerald-700">{fmtUsd(activeDayItem.cost_usd)}</strong>
+                  </span>
+                  <span className="text-slate-600">
+                    BRL: <strong className="text-blue-700">{fmtBrl(activeDayItem.cost_usd, usdBrlRate)}</strong>
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* Gráfico de barras */}
+            <div className="rounded-xl bg-white border border-slate-200/80 px-3 pt-4 pb-2 overflow-x-auto">
+              <div className="grid grid-cols-[repeat(14,minmax(28px,1fr))] gap-1.5 sm:gap-2 items-end h-40">
+                {byDay.map((d, i) => {
+                  const val = chartMetric === "cost" ? d.cost_usd : d.total_tokens;
+                  const pct = val > 0 ? Math.max(6, Math.round((val / maxBarVal) * 100)) : 2;
+                  const isActive = activeDayItem?.date === d.date;
+                  const isToday = i === byDay.length - 1;
+                  return (
+                    <button
+                      key={d.date}
+                      type="button"
+                      onMouseEnter={() => setHoveredDay(d.date)}
+                      onFocus={() => setHoveredDay(d.date)}
+                      onClick={() => setHoveredDay(d.date)}
+                      className="group flex flex-col items-center justify-end h-full gap-1.5 outline-none"
+                    >
+                      <div className="w-full flex-1 flex items-end justify-center">
+                        <div
+                          style={{ height: `${pct}%` }}
+                          className={`w-full max-w-[26px] rounded-t-md transition-all duration-300 ${
+                            val === 0
+                              ? "bg-slate-100"
+                              : isActive
+                              ? chartMetric === "cost"
+                                ? "bg-emerald-500 shadow-xs"
+                                : "bg-violet-600 shadow-xs"
+                              : isToday
+                              ? chartMetric === "cost"
+                                ? "bg-emerald-400 group-hover:bg-emerald-500"
+                                : "bg-violet-500 group-hover:bg-violet-600"
+                              : chartMetric === "cost"
+                              ? "bg-emerald-300/80 group-hover:bg-emerald-500"
+                              : "bg-violet-300/80 group-hover:bg-violet-500"
+                          }`}
+                        />
+                      </div>
+                      <span
+                        className={`text-[10px] font-mono leading-none ${
+                          isActive
+                            ? "font-bold text-slate-900"
+                            : isToday
+                            ? "font-semibold text-blue-600"
+                            : "text-slate-400"
+                        }`}
+                      >
+                        {fmtDayLabel(d.date)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
@@ -737,6 +927,7 @@ export default function ConfiguracoesPage() {
                       <th className="px-4 py-2.5 text-right">Tokens Saída</th>
                       <th className="px-4 py-2.5 text-right">Total Tokens</th>
                       <th className="px-4 py-2.5 text-right">Custo (USD)</th>
+                      <th className="px-4 py-2.5 text-right">Custo (R$)</th>
                       <th className="px-4 py-2.5 text-right">Último uso</th>
                     </tr>
                   </thead>
@@ -758,6 +949,9 @@ export default function ConfiguracoesPage() {
                         </td>
                         <td className="px-4 py-2.5 text-right font-mono text-emerald-700">
                           {fmtUsd(u.cost_usd)}
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-mono font-semibold text-blue-700">
+                          {fmtBrl(u.cost_usd, usdBrlRate)}
                         </td>
                         <td className="px-4 py-2.5 text-right font-mono text-[11px] text-slate-400">
                           {u.last_used_at
