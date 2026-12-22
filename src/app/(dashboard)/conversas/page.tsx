@@ -8,7 +8,6 @@ import {
   ArrowLeft,
   Ban,
   Bell,
-  Bot,
   CalendarClock,
   Check,
   CheckCheck,
@@ -2011,18 +2010,18 @@ function ConversasInner() {
               : "w-[310px] max-w-[90vw] translate-x-full opacity-0 pointer-events-none xl:w-0 xl:translate-x-3 xl:border-l-0"
           }`}
         >
-          <div className="flex flex-col h-full min-h-0 w-[310px] max-w-[90vw] xl:w-[300px] shrink-0">
-              <div className="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+          <div className="flex flex-col h-full min-h-0 w-[310px] max-w-[90vw] xl:w-[300px] shrink-0 bg-slate-50/40">
+              <div className="px-4 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center shrink-0">
-                    <Bot className="w-4 h-4" />
+                  <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shadow-sm shadow-indigo-500/25 shrink-0">
+                    <Sparkles className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
                     <h3 className="font-display text-xs font-bold text-slate-900 truncate">
-                      Copiloto de Conversão (IA)
+                      Copiloto IA
                     </h3>
                     <p className="text-[11px] text-slate-500 truncate">
-                      Analisa a conversa e sugere a resposta
+                      Análise e sugestão sob medida
                     </p>
                   </div>
                 </div>
@@ -2036,63 +2035,84 @@ function ConversasInner() {
                 </button>
               </div>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
               {!activeChat ? (
-                <div className="text-xs text-slate-400 text-center py-8">
-                  Abra uma conversa para ativar o Copiloto de IA.
+                <div className="rounded-xl bg-white border border-slate-200/80 p-6 text-center space-y-2">
+                  <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                  <p className="text-xs font-semibold text-slate-700">Nenhuma conversa aberta</p>
+                  <p className="text-[11px] text-slate-400">
+                    Selecione um contato para ativar o Copiloto IA.
+                  </p>
                 </div>
               ) : (
                 <>
-                  {/* Objetivo rápido */}
-                  <div className="space-y-1.5">
-                    <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      Objetivo da resposta
-                    </span>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {GOAL_OPTIONS.map((g) => (
-                        <button
-                          key={g.key}
-                          type="button"
-                          onClick={() => setGoalKey(g.key)}
-                          className={`h-8 px-2 rounded-lg text-[11px] font-semibold border transition truncate ${
-                            goalKey === g.key
-                              ? "bg-violet-600 border-violet-600 text-white"
-                              : "bg-slate-50 border-slate-200 text-slate-600 hover:border-violet-300"
-                          }`}
-                        >
-                          {g.label}
-                        </button>
-                      ))}
+                  {/* Card de configuração da sugestão */}
+                  <div className="rounded-xl bg-white border border-slate-200/80 p-3.5 shadow-2xs space-y-3">
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Contexto ativo
+                      </span>
+                      <span className="text-[11px] font-semibold text-slate-700 truncate max-w-[165px]">
+                        {activeChat.name}
+                      </span>
                     </div>
+
+                    {/* Objetivo rápido */}
+                    <div className="space-y-1.5">
+                      <span className="block text-[11px] font-semibold text-slate-600">
+                        Objetivo da resposta
+                      </span>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {GOAL_OPTIONS.map((g) => {
+                          const active = goalKey === g.key;
+                          return (
+                            <button
+                              key={g.key}
+                              type="button"
+                              onClick={() => setGoalKey(g.key)}
+                              className={`h-8 px-2.5 rounded-lg text-[11px] font-semibold border transition truncate ${
+                                active
+                                  ? "bg-indigo-600 border-indigo-600 text-white shadow-2xs"
+                                  : "bg-slate-50 border-slate-200/90 text-slate-600 hover:bg-white hover:border-indigo-300 hover:text-slate-900"
+                              }`}
+                            >
+                              {g.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Instrução opcional */}
+                    <label className="block space-y-1">
+                      <span className="text-[11px] font-semibold text-slate-600">
+                        Orientação extra <span className="font-normal text-slate-400">(opcional)</span>
+                      </span>
+                      <input
+                        value={customGoal}
+                        onChange={(e) => setCustomGoal(e.target.value)}
+                        placeholder="Ex.: oferecer demonstração grátis hoje"
+                        className="w-full h-9 px-3 rounded-lg bg-slate-50 border border-slate-200 focus:bg-white focus:border-indigo-500 text-xs text-slate-900 placeholder:text-slate-400 outline-none transition"
+                      />
+                    </label>
+
+                    {/* Botão gerar análise e resposta */}
+                    <button
+                      type="button"
+                      disabled={aiLoading}
+                      onClick={handleSuggestReply}
+                      className="w-full inline-flex items-center justify-center gap-2 h-9 px-4 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-semibold shadow-sm shadow-indigo-600/20 disabled:opacity-60 transition"
+                    >
+                      {aiLoading ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-3.5 h-3.5" />
+                      )}
+                      {aiLoading ? "Analisando conversa…" : "Gerar sugestão de resposta"}
+                    </button>
                   </div>
-
-                  {/* Instrução opcional */}
-                  <label className="block space-y-1 text-xs font-semibold text-slate-700">
-                    <span className="text-[11px] text-slate-500">
-                      Detalhe extra (opcional)
-                    </span>
-                    <input
-                      value={customGoal}
-                      onChange={(e) => setCustomGoal(e.target.value)}
-                      placeholder="Ex.: oferecer demonstração grátis hoje"
-                      className="w-full h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-violet-600 text-xs font-normal text-slate-900 outline-none"
-                    />
-                  </label>
-
-                  {/* Botão gerar análise e resposta */}
-                  <button
-                    type="button"
-                    disabled={aiLoading}
-                    onClick={handleSuggestReply}
-                    className="w-full inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold shadow-sm shadow-violet-600/20 disabled:opacity-60 transition"
-                  >
-                    {aiLoading ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Sparkles className="w-4 h-4" />
-                    )}
-                    {aiLoading ? "Analisando conversa…" : "Analisar e sugerir resposta"}
-                  </button>
 
                   {aiError && (
                     <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
@@ -2102,13 +2122,13 @@ function ConversasInner() {
 
                   {/* Resultado da análise da IA */}
                   {activeSuggestion ? (
-                    <div className="space-y-3 pt-1">
-                      <div className="p-3 rounded-xl bg-violet-50/70 border border-violet-200/80 space-y-1.5">
+                    <div className="rounded-xl bg-white border border-slate-200/80 p-3.5 shadow-2xs space-y-3">
+                      <div className="p-2.5 rounded-lg bg-indigo-50/70 border border-indigo-100 space-y-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-violet-700">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700">
                             Leitura da conversa
                           </span>
-                          <span className="px-2 py-0.5 rounded-full bg-white border border-violet-200 text-[10px] font-bold text-violet-700">
+                          <span className="px-2 py-0.5 rounded-full bg-white border border-indigo-200 text-[10px] font-bold text-indigo-700">
                             {activeSuggestion.temperatura}
                           </span>
                         </div>
@@ -2118,32 +2138,52 @@ function ConversasInner() {
                       </div>
 
                       <div className="space-y-2">
-                        <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
                           Resposta sugerida
                         </span>
-                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 whitespace-pre-wrap leading-relaxed">
+                        <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80 text-xs text-slate-800 whitespace-pre-wrap leading-relaxed">
                           {activeSuggestion.resposta}
                         </div>
 
                         <button
                           type="button"
                           onClick={() => applySuggestionToInput(activeSuggestion.resposta)}
-                          className="w-full inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-bold transition"
+                          className="w-full inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition"
                         >
                           <ArrowDownToLine className="w-3.5 h-3.5" />
-                          Colocar no campo de envio
+                          Inserir no campo de envio
                         </button>
                         <p className="text-[10px] text-slate-400 text-center">
-                          O texto vai para o campo de mensagem — você revisa e aperta <strong>Enviar</strong> quando quiser.
+                          Você revisa o texto no campo e clica em <strong>Enviar</strong>.
                         </p>
                       </div>
                     </div>
                   ) : (
-                    <div className="p-4 rounded-xl border border-dashed border-slate-200 text-center space-y-1.5">
-                      <Sparkles className="w-5 h-5 text-violet-400 mx-auto" />
-                      <p className="text-[11px] text-slate-500 leading-relaxed">
-                        A IA lê tudo que foi conversado com <strong>{activeChat.name}</strong> e monta uma resposta sob medida para converter o cliente — sem enviar sozinho.
-                      </p>
+                    <div className="rounded-xl bg-white border border-slate-200/80 p-3.5 space-y-2.5">
+                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
+                        <Sparkles className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                        Como funciona
+                      </div>
+                      <ol className="space-y-2 text-[11px] text-slate-500">
+                        <li className="flex items-start gap-2">
+                          <span className="w-4 h-4 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                            1
+                          </span>
+                          <span>Lê o histórico completo da conversa com <strong className="text-slate-700">{activeChat.name}</strong>.</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <span className="w-4 h-4 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                            2
+                          </span>
+                          <span>Identifica a temperatura do lead e monta uma resposta para o objetivo escolhido.</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <span className="w-4 h-4 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                            3
+                          </span>
+                          <span>Preenche o campo de mensagem sem enviar sozinho — você revisa e dispara.</span>
+                        </li>
+                      </ol>
                     </div>
                   )}
                 </>
