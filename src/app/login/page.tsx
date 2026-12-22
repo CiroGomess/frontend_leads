@@ -18,20 +18,32 @@ import prospexLogo from "@/assets/prospex-logo.png";
 
 const ROTATING_CHANNELS = [
   {
-    text: "WhatsApp.",
+    text: "no WhatsApp.",
     gradient: "from-emerald-400 via-teal-300 to-cyan-300",
   },
   {
-    text: "E-mail.",
+    text: "no E-mail.",
     gradient: "from-blue-400 via-sky-300 to-indigo-300",
   },
   {
-    text: "Funil CRM.",
+    text: "no Funil CRM.",
     gradient: "from-violet-400 via-purple-300 to-blue-300",
   },
   {
-    text: "seu ritmo.",
-    gradient: "from-cyan-300 via-blue-300 to-emerald-300",
+    text: "com inteligência.",
+    gradient: "from-indigo-400 via-blue-300 to-cyan-300",
+  },
+  {
+    text: "no primeiro contato.",
+    gradient: "from-amber-300 via-orange-300 to-rose-300",
+  },
+  {
+    text: "em escala real.",
+    gradient: "from-cyan-300 via-teal-300 to-emerald-300",
+  },
+  {
+    text: "no seu ritmo.",
+    gradient: "from-sky-300 via-blue-300 to-indigo-300",
   },
 ];
 
@@ -181,11 +193,11 @@ export default function LoginPage() {
         {/* Conteúdo central: Headline com palavra animada + SVG 3D + Manifesto */}
         <div className="relative z-10 max-w-xl space-y-6 my-5">
           <div className="space-y-3">
-            <h1 className="font-display text-3xl xl:text-[40px] font-extrabold tracking-tight leading-[1.14] text-white">
-              Encontre clientes reais no mapa e converta no{" "}
-              <span className="inline-block relative align-baseline">
+            <h1 className="font-display text-3xl xl:text-[40px] font-extrabold tracking-tight leading-[1.15] text-white">
+              Encontre clientes reais no mapa e converta
+              <span className="block min-h-[1.2em] mt-0.5">
                 <span
-                  className={`inline-block bg-gradient-to-r ${
+                  className={`inline-block whitespace-nowrap bg-gradient-to-r ${
                     ROTATING_CHANNELS[wordIdx].gradient
                   } bg-clip-text text-transparent transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                     wordVisible

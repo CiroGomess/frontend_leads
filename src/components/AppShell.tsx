@@ -386,12 +386,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden flex">
+        <div className="fixed inset-0 z-[60] lg:hidden flex">
           <div
             className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-50 w-[270px] max-w-[85vw] h-full bg-[#0f172a] p-4 shadow-2xl border-r border-slate-800">
+          <aside className="relative z-[70] w-[270px] max-w-[85vw] h-full bg-[#0f172a] p-4 shadow-2xl border-r border-slate-800">
             {renderSidebarContent(false)}
           </aside>
         </div>
@@ -400,7 +400,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Header superior harmonizado em Deep Slate Navy */}
-        <header className="sticky top-0 z-20 bg-gradient-to-r from-[#0f172a] via-[#131f38] to-[#172542] border-b border-slate-800/90 px-4 sm:px-6 py-3.5 shadow-sm">
+        <header className="sticky top-0 z-50 bg-gradient-to-r from-[#0f172a] via-[#131f38] to-[#172542] border-b border-slate-800/90 px-4 sm:px-6 py-3.5 shadow-sm">
           <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <button
@@ -518,10 +518,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {profileMenuOpen && (
                   <>
                     <div
-                      className="fixed inset-0 z-30"
+                      className="fixed inset-0 z-[60]"
                       onClick={() => setProfileMenuOpen(false)}
                     />
-                    <div className="absolute right-0 top-full mt-2 z-40 w-56 rounded-2xl bg-white border border-slate-200 shadow-xl overflow-hidden">
+                    <div className="absolute right-0 top-full mt-2 z-[70] w-56 rounded-2xl bg-white border border-slate-200 shadow-xl overflow-hidden">
                       <div className="px-3.5 py-3 bg-slate-50 border-b border-slate-100 flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-lg bg-blue-600/10 border border-blue-200 text-blue-700 font-display font-extrabold text-xs flex items-center justify-center shrink-0">
                           {initials}
