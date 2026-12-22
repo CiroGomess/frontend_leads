@@ -280,7 +280,6 @@ export default function ConfiguracoesPage() {
   const [savingModel, setSavingModel] = useState(false);
   const [modelSavedMsg, setModelSavedMsg] = useState("");
   const [modelFilter, setModelFilter] = useState<"all" | "free" | "paid">("all");
-  const [chartMetric, setChartMetric] = useState<"cost" | "tokens">("cost");
   const [hoveredDay, setHoveredDay] = useState<string | null>(null);
 
   // Controle Admin de E-mail (Resend + Limite diário)
@@ -464,10 +463,8 @@ export default function ConfiguracoesPage() {
 
   const period14Tokens = byDay.reduce((acc, d) => acc + d.total_tokens, 0);
   const period14CostUsd = byDay.reduce((acc, d) => acc + d.cost_usd, 0);
-  const maxBarVal = Math.max(
-    chartMetric === "cost" ? 0.0001 : 1,
-    ...byDay.map((d) => (chartMetric === "cost" ? d.cost_usd : d.total_tokens))
-  );
+  const maxCostUsd = Math.max(0.0001, ...byDay.map((d) => d.cost_usd));
+  const maxTokens = Math.max(1, ...byDay.map((d) => d.total_tokens));
 
   return (
     <div className="space-y-6">
@@ -648,33 +645,19 @@ export default function ConfiguracoesPage() {
                 </p>
               </div>
 
-              <div className="inline-flex p-1 rounded-xl bg-slate-200/70 gap-0.5">
-                <button
-                  type="button"
-                  onClick={() => setChartMetric("cost")}
-                  className={`h-7 px-3 rounded-lg text-[11px] font-semibold transition ${
-                    chartMetric === "cost"
-                      ? "bg-white text-slate-900 shadow-xs"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  Gasto (R$ / USD)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setChartMetric("tokens")}
-                  className={`h-7 px-3 rounded-lg text-[11px] font-semibold transition ${
-                    chartMetric === "tokens"
-                      ? "bg-white text-slate-900 shadow-xs"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
+              <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold">
+                <span className="inline-flex items-center gap-1.5 text-emerald-700">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500 shrink-0" />
+                  Gasto (USD / R$)
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-violet-700">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-violet-600 shrink-0" />
                   Tokens
-                </button>
+                </span>
               </div>
             </div>
 
-            {/* Detalhe do dia em foco (hover ou clique na barra) */}
+            {/* Detalhe do dia em foco (hover ou clique nas barras) */}
             {activeDayItem && (
               <div className="rounded-xl bg-white border border-slate-200/80 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2">
@@ -686,29 +669,31 @@ export default function ConfiguracoesPage() {
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono">
+                  <span className="inline-flex items-center gap-1.5 text-slate-600">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                    USD: <strong className="text-emerald-700">{fmtUsd(activeDayItem.cost_usd)}</strong>
+                  </span>
                   <span className="text-slate-600">
+                    BRL: <strong className="text-blue-700">{fmtBrl(activeDayItem.cost_usd, usdBrlRate)}</strong>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-slate-600">
+                    <span className="w-2 h-2 rounded-full bg-violet-600" />
                     Tokens:{" "}
                     <strong className="text-violet-700">{fmtNum(activeDayItem.total_tokens)}</strong>{" "}
                     <span className="text-slate-400">
                       (In {fmtNum(activeDayItem.prompt_tokens)} / Out {fmtNum(activeDayItem.completion_tokens)})
                     </span>
                   </span>
-                  <span className="text-slate-600">
-                    USD: <strong className="text-emerald-700">{fmtUsd(activeDayItem.cost_usd)}</strong>
-                  </span>
-                  <span className="text-slate-600">
-                    BRL: <strong className="text-blue-700">{fmtBrl(activeDayItem.cost_usd, usdBrlRate)}</strong>
-                  </span>
                 </div>
               </div>
             )}
 
-            {/* Gráfico de barras */}
-            <div className="rounded-xl bg-white border border-slate-200/80 px-3 pt-4 pb-2 overflow-x-auto">
-              <div className="grid grid-cols-[repeat(14,minmax(28px,1fr))] gap-1.5 sm:gap-2 items-end h-40">
+            {/* Gráfico de barras agrupadas: Verde (Gasto USD/BRL) + Roxa (Tokens) lado a lado */}
+            <div className="rounded-xl bg-white border border-slate-200/80 px-3 pt-4 pb-2.5 overflow-x-auto">
+              <div className="grid grid-cols-[repeat(14,minmax(34px,1fr))] gap-1.5 sm:gap-2 items-end h-44">
                 {byDay.map((d, i) => {
-                  const val = chartMetric === "cost" ? d.cost_usd : d.total_tokens;
-                  const pct = val > 0 ? Math.max(6, Math.round((val / maxBarVal) * 100)) : 2;
+                  const costPct = d.cost_usd > 0 ? Math.max(8, Math.round((d.cost_usd / maxCostUsd) * 100)) : 2;
+                  const tokPct = d.total_tokens > 0 ? Math.max(8, Math.round((d.total_tokens / maxTokens) * 100)) : 2;
                   const isActive = activeDayItem?.date === d.date;
                   const isToday = i === byDay.length - 1;
                   return (
@@ -718,30 +703,37 @@ export default function ConfiguracoesPage() {
                       onMouseEnter={() => setHoveredDay(d.date)}
                       onFocus={() => setHoveredDay(d.date)}
                       onClick={() => setHoveredDay(d.date)}
-                      className="group flex flex-col items-center justify-end h-full gap-1.5 outline-none"
+                      title={`${fmtDayLabel(d.date)} · ${fmtUsd(d.cost_usd)} (${fmtBrl(d.cost_usd, usdBrlRate)}) · ${fmtNum(d.total_tokens)} tokens`}
+                      className={`group flex flex-col items-center justify-end h-full gap-1.5 px-1 pt-1 rounded-lg outline-none transition ${
+                        isActive ? "bg-slate-50" : "hover:bg-slate-50/70"
+                      }`}
                     >
-                      <div className="w-full flex-1 flex items-end justify-center">
+                      <div className="w-full flex-1 flex items-end justify-center gap-1">
+                        {/* Barra 1: Gasto (USD / BRL) */}
                         <div
-                          style={{ height: `${pct}%` }}
-                          className={`w-full max-w-[26px] rounded-t-md transition-all duration-300 ${
-                            val === 0
+                          style={{ height: `${costPct}%` }}
+                          className={`w-1/2 max-w-[14px] rounded-t-md transition-all duration-300 ${
+                            d.cost_usd === 0
                               ? "bg-slate-100"
                               : isActive
-                              ? chartMetric === "cost"
-                                ? "bg-emerald-500 shadow-xs"
-                                : "bg-violet-600 shadow-xs"
-                              : isToday
-                              ? chartMetric === "cost"
-                                ? "bg-emerald-400 group-hover:bg-emerald-500"
-                                : "bg-violet-500 group-hover:bg-violet-600"
-                              : chartMetric === "cost"
-                              ? "bg-emerald-300/80 group-hover:bg-emerald-500"
-                              : "bg-violet-300/80 group-hover:bg-violet-500"
+                              ? "bg-emerald-500 shadow-xs"
+                              : "bg-emerald-400/85 group-hover:bg-emerald-500"
+                          }`}
+                        />
+                        {/* Barra 2: Tokens */}
+                        <div
+                          style={{ height: `${tokPct}%` }}
+                          className={`w-1/2 max-w-[14px] rounded-t-md transition-all duration-300 ${
+                            d.total_tokens === 0
+                              ? "bg-slate-100"
+                              : isActive
+                              ? "bg-violet-600 shadow-xs"
+                              : "bg-violet-400/85 group-hover:bg-violet-600"
                           }`}
                         />
                       </div>
                       <span
-                        className={`text-[10px] font-mono leading-none ${
+                        className={`text-[10px] font-mono leading-none pb-0.5 ${
                           isActive
                             ? "font-bold text-slate-900"
                             : isToday

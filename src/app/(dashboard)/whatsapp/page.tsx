@@ -744,38 +744,42 @@ function WhatsAppInner() {
   }, []);
 
   const resetInfo = useMemo(() => {
-    const now = new Date(nowTick);
-    const nextUtcMidnight = new Date(
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0)
-    );
-    const diffMs = Math.max(0, nextUtcMidnight.getTime() - now.getTime());
+    // Fuso oficial de Brasília (America/Sao_Paulo = UTC-3 fixo)
+    const BR_OFFSET_MS = 3 * 60 * 60 * 1000;
+    const nowBrVirtual = new Date(nowTick - BR_OFFSET_MS);
+    const nextBrMidnightUtcMs =
+      Date.UTC(
+        nowBrVirtual.getUTCFullYear(),
+        nowBrVirtual.getUTCMonth(),
+        nowBrVirtual.getUTCDate() + 1,
+        0,
+        0,
+        0
+      ) + BR_OFFSET_MS;
+    const diffMs = Math.max(0, nextBrMidnightUtcMs - nowTick);
     const totalMin = Math.ceil(diffMs / 60000);
     const hours = Math.floor(totalMin / 60);
     const mins = totalMin % 60;
-    const isSameLocalDay =
-      nextUtcMidnight.getFullYear() === now.getFullYear() &&
-      nextUtcMidnight.getMonth() === now.getMonth() &&
-      nextUtcMidnight.getDate() === now.getDate();
-    const timeStr = nextUtcMidnight.toLocaleTimeString("pt-BR", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-    const dayLabel = isSameLocalDay ? "hoje" : "amanhã";
     const countdown =
       hours > 0 ? `${hours}h ${String(mins).padStart(2, "0")}min` : `${Math.max(1, mins)} min`;
     return {
-      whenLabel: `${dayLabel} às ${timeStr}`,
-      timeStr,
+      whenLabel: "amanhã às 00:00 (Brasília)",
+      timeStr: "00:00",
       countdown,
     };
   }, [nowTick]);
 
   const DAILY_LIMIT = 15;
   const sentTodayCount = useMemo(() => {
-    const today = new Date(nowTick).toISOString().slice(0, 10);
-    return Object.values(sentHistory).filter((rec) =>
-      String(rec.sent_at || "").startsWith(today)
-    ).length;
+    const BR_OFFSET_MS = 3 * 60 * 60 * 1000;
+    const toBrDay = (ms: number) => new Date(ms - BR_OFFSET_MS).toISOString().slice(0, 10);
+    const todayBr = toBrDay(nowTick);
+    return Object.values(sentHistory).filter((rec) => {
+      const raw = String(rec.sent_at || "").trim();
+      if (!raw) return false;
+      const ms = Date.parse(raw);
+      return Number.isFinite(ms) ? toBrDay(ms) === todayBr : raw.startsWith(todayBr);
+    }).length;
   }, [sentHistory, nowTick]);
   const remainingToday = Math.max(0, DAILY_LIMIT - sentTodayCount);
 
