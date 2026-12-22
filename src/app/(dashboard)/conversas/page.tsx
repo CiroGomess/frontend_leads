@@ -728,6 +728,7 @@ function ConversasInner() {
 
   // Etiquetas coloridas, Lembrete e Bloqueio (Opt-out)
   const [tagFilter, setTagFilter] = useState<string>("");
+  const [tagFilterOpen, setTagFilterOpen] = useState(false);
   const [tagMenuOpen, setTagMenuOpen] = useState(false);
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [taskTitle, setTaskTitle] = useState("");
@@ -1279,34 +1280,107 @@ function ConversasInner() {
               />
             </div>
 
-            {/* Filtro rápido por Etiquetas coloridas (sem scroll horizontal) */}
-            <div className="flex flex-wrap items-center gap-1">
+            {/* Filtro compacto por Etiqueta (1 linha limpa com dropdown colorido) */}
+            <div className="relative flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setTagFilter("")}
-                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border transition ${
-                  !tagFilter
-                    ? "bg-blue-600 text-white border-blue-600"
-                    : "bg-slate-50 text-slate-500 border-slate-200 hover:text-slate-800"
+                onClick={() => setTagFilterOpen((v) => !v)}
+                className={`flex-1 flex items-center justify-between gap-2 h-8 px-2.5 rounded-xl border text-[11px] font-semibold transition ${
+                  tagFilter
+                    ? `${getTagDef(tagFilter).pillCls} shadow-2xs`
+                    : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-white hover:text-slate-900"
                 }`}
               >
-                Todas
-              </button>
-              {CONTACT_TAGS.map((tg) => (
-                <button
-                  key={tg.key}
-                  type="button"
-                  onClick={() => setTagFilter((cur) => (cur === tg.key ? "" : tg.key))}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border transition ${
-                    tagFilter === tg.key
-                      ? "bg-blue-600 text-white border-blue-600"
-                      : `${tg.pillCls} opacity-85 hover:opacity-100`
+                <span className="inline-flex items-center gap-1.5 truncate">
+                  {tagFilter ? (
+                    <>
+                      <span className={`w-2 h-2 rounded-full shrink-0 ${getTagDef(tagFilter).dotCls}`} />
+                      <span className="truncate">{getTagDef(tagFilter).label}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Tag className="w-3 h-3 text-slate-400 shrink-0" />
+                      <span className="truncate">Filtrar por etiqueta</span>
+                    </>
+                  )}
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 shrink-0 opacity-70 transition-transform ${
+                    tagFilterOpen ? "rotate-180" : ""
                   }`}
+                />
+              </button>
+
+              {tagFilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTagFilter("");
+                    setTagFilterOpen(false);
+                  }}
+                  title="Limpar filtro de etiqueta"
+                  className="inline-flex items-center justify-center w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-500 shrink-0 transition"
                 >
-                  <span className={`w-1.5 h-1.5 rounded-full ${tagFilter === tg.key ? "bg-white" : tg.dotCls}`} />
-                  {tg.label}
+                  <X className="w-3.5 h-3.5" />
                 </button>
-              ))}
+              )}
+
+              {tagFilterOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-20"
+                    onClick={() => setTagFilterOpen(false)}
+                  />
+                  <div className="absolute left-0 right-0 top-full mt-1.5 z-30 rounded-xl bg-white border border-slate-200 shadow-lg p-1.5 space-y-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTagFilter("");
+                        setTagFilterOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition ${
+                        !tagFilter
+                          ? "bg-blue-50 text-blue-700"
+                          : "text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      <span>Todas as etiquetas</span>
+                      {!tagFilter && <Check className="w-3.5 h-3.5 text-blue-600" />}
+                    </button>
+                    <div className="h-px bg-slate-100 my-1" />
+                    {CONTACT_TAGS.map((tg) => {
+                      const count = chats.filter((c) => (c.tags || []).includes(tg.key)).length;
+                      const active = tagFilter === tg.key;
+                      return (
+                        <button
+                          key={tg.key}
+                          type="button"
+                          onClick={() => {
+                            setTagFilter(active ? "" : tg.key);
+                            setTagFilterOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition ${
+                            active
+                              ? "bg-blue-50 text-blue-700"
+                              : "text-slate-700 hover:bg-slate-50"
+                          }`}
+                        >
+                          <span className="inline-flex items-center gap-2 truncate">
+                            <span className={`w-2 h-2 rounded-full shrink-0 ${tg.dotCls}`} />
+                            <span className="truncate">{tg.label}</span>
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 shrink-0">
+                            <span className="text-[10px] font-mono text-slate-400">
+                              {count}
+                            </span>
+                            {active && <Check className="w-3.5 h-3.5 text-blue-600" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
