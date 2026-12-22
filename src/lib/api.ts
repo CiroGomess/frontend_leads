@@ -16,7 +16,11 @@ export const API_BASE = (IS_PRODUCTION ? PROD_API_URL : LOCAL_API_URL).replace(
   ""
 );
 
-export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME || "Prospex AI";
+const ENV_APP_NAME = (process.env.NEXT_PUBLIC_APP_NAME || "").trim();
+export const APP_NAME =
+  !ENV_APP_NAME || ENV_APP_NAME.toLowerCase() === "maps leads"
+    ? "Prospex AI"
+    : ENV_APP_NAME;
 
 const TOKEN_STORAGE_KEY = "ml-jwt-token";
 
